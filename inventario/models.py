@@ -3,7 +3,25 @@ from django.contrib.auth.models import User # Usaremos el sistema de usuarios de
 
 """
 Esto esta vibecodeado, es testing.
-TODO
+TODO Usar sqlite para debug
+TODO Crear tablas principales: 
+- Usuarios
+- Materiales
+- Productos
+- Equipos
+
+TODO asignar permisos y autentificacion:
+- Jefe: Permiso total
+- Vendedoras: Solo ventas y precios
+- Almacen: Solo inventario y status de pedido.
+
+TODO definir una lista de materiales, que el admin pueda agregar mas pero el de 
+inventario solo pueda escoger de esa lista
+TODO Relacionar la base de datos en cascada de esos materiales
+
+NOTA: Nada se borra solo se desactiva la vista,
+no se admiten imagenes al servidor a menos que el cliente lo pida
+
 """
 
 # --- 1. MATERIA PRIMA (Almacén) ---
