@@ -2,7 +2,6 @@ from django.db import models
 from django.contrib.auth.models import User # Usaremos el sistema de usuarios de Django
 
 """
-Esto esta vibecodeado, es testing.
 TODO Usar sqlite para debug
 TODO Crear tablas principales: 
 - Usuarios
@@ -22,6 +21,7 @@ TODO Relacionar la base de datos en cascada de esos materiales
 NOTA: Nada se borra solo se desactiva la vista,
 no se admiten imagenes al servidor a menos que el cliente lo pida
 
+--------------------------Esto esta vibecodeado, es testing -------------------------------------
 """
 
 # --- 1. MATERIA PRIMA (Almacén) ---
