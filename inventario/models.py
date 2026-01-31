@@ -23,57 +23,107 @@ no se admiten imagenes al servidor a menos que el cliente lo pida
 
 --------------------------Esto esta vibecodeado, es testing -------------------------------------
 """
+class ModeloBase(models.Model):
+    """
+    Clase abstracta para manejar el 'Soft Delete'.
+    Si borras algo en el admin, cámbialo a activo=False en lugar de borrarlo.
+    """
+    activo = models.BooleanField(default=True, verbose_name="Activo / Visible")
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_modificacion = models.DateTimeField(auto_now=True)
 
-# --- 1. MATERIA PRIMA (Almacén) ---
-class Material(models.Model):
+    class Meta:
+        abstract = True # Django no crea tabla para esto, solo lo hereda
+
+# --- 1. EQUIPOS Y USUARIOS ---
+class Equipo(ModeloBase):
+    """
+    Define los equipos de trabajo (Ej: Corte, Ensamblaje, Pintura).
+    """
+    nombre = models.CharField(max_length=50, unique=True)
+    lider = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="equipos_liderados")
+
+    def __str__(self):
+        return self.nombre
+
+# --- 2. MATERIA PRIMA (Almacén) ---
+class Material(ModeloBase):
+    METROS = 'MT'
+    LITROS = 'LT'
+    UNIDADES = 'UN'
+    KILOGRAMOS = 'KG'
+
+    UNIDAD_CHOICES = [
+        (METROS, 'Metros'),
+        (LITROS, 'Litros'),
+        (UNIDADES, 'Unidades'),
+        (KILOGRAMOS, 'Kilogramos'),
+    ]
+
     nombre = models.CharField(max_length=100)
-    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, help_text="Costo por unidad de medida")
-    unidad_medida = models.CharField(max_length=20, help_text="Ej: Metros, Litros, Unidades")
-    stock_actual = models.DecimalField(max_digits=10, decimal_places=2)
-    stock_minimo = models.DecimalField(max_digits=10, decimal_places=2, help_text="Punto para lanzar alerta")
+    precio_costo = models.DecimalField(max_digits=10, decimal_places=2, help_text="Costo actual de compra")
+    unidad_medida = models.CharField(max_length=2, choices=UNIDAD_CHOICES, default=UNIDADES)
+    
+    # Inventario
+    stock_actual = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    stock_minimo = models.DecimalField(max_digits=10, decimal_places=2, default=5, help_text="Alerta si baja de esto")
+
+    class Meta:
+        verbose_name_plural = "Materiales"
 
     def esta_bajo_minimo(self):
-        # Esto resuelve: "Avisar de mínimos"
         return self.stock_actual <= self.stock_minimo
 
     def __str__(self):
         return f"{self.nombre} ({self.stock_actual} {self.unidad_medida})"
 
-# --- 2. PRODUCTO FINAL (Lo que se vende) ---
-class Producto(models.Model):
+# --- 3. PRODUCTO FINAL ---
+class Producto(ModeloBase):
     nombre = models.CharField(max_length=100)
-    # Resuelve: "Jefe revisar precios" y "Actualizar precio material"
+    sku = models.CharField(max_length=20, unique=True, null=True, blank=True, help_text="Código único de producto")
+    
+    # Precios
     precio_mayoreo = models.DecimalField(max_digits=10, decimal_places=2)
     precio_menudeo = models.DecimalField(max_digits=10, decimal_places=2)
-    
-    # Resuelve: " de obra" (costo fijo por producto o calculado)
     costo_mano_obra = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     
-    # Resuelve: "Brindar un stock de exhibición"
-    stock_exhibicion = models.IntegerField(default=0)
-    
+    stock_exhibicion = models.IntegerField(default=0, verbose_name="Stock en Showroom")
+
     def __str__(self):
         return self.nombre
 
-# --- 3. LA RECETA (Relación Material <-> Producto) ---
-# Esto es CRUCIAL. Define cuánto material gasta cada producto.
-# Resuelve: "Lista de materiales y costo de material"
-class Receta(models.Model):
-    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='materiales')
-    material = models.ForeignKey(Material, on_delete=models.PROTECT)
-    cantidad_usada = models.DecimalField(max_digits=10, decimal_places=2, help_text="Cuánto de este material usa 1 producto")
+    def calcular_costo_materiales(self):
+        # Suma el costo de todos los materiales en la receta
+        total = sum([item.costo_parcial() for item in self.receta.filter(activo=True)])
+        return total
+
+# --- 4. LA RECETA (Ingredientes) ---
+class Receta(ModeloBase):
+    """
+    Tabla intermedia. Un producto puede tener MUCHOS materiales.
+    Ejemplo: Silla -> (Madera, 2m), (Tornillos, 8un), (Barniz, 0.5lt)
+    """
+    producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='receta')
+    material = models.ForeignKey(Material, on_delete=models.PROTECT) # Si borras el material, no rompes la receta, te avisa.
+    cantidad_usada = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        unique_together = ('producto', 'material') # Evita duplicar el mismo material en un producto
 
     def costo_parcial(self):
         return self.cantidad_usada * self.material.precio_costo
 
-# --- 4. ORDENES / VENTAS ---
-class Orden(models.Model):
-    # Resuelve: "Estatus (entregado, ensamblaje, etc)"
+    def __str__(self):
+        return f"{self.producto.nombre} usa {self.cantidad_usada} de {self.material.nombre}"
+
+# --- 5. ORDENES (La Venta / "Header") ---
+class Orden(ModeloBase):
     ESTATUS_CHOICES = [
-        ('PENDIENTE', 'Pendiente'),
-        ('ENSAMBLAJE', 'En Ensamblaje'), # Aquí entran los "Equipos"
+        ('PENDIENTE', 'Pendiente de Pago'),
+        ('PRODUCCION', 'En Producción'),
         ('TERMINADO', 'Terminado'),
         ('ENTREGADO', 'Entregado'),
+        ('CANCELADO', 'Cancelado'),
     ]
     
     TIPO_PRECIO = [
@@ -81,20 +131,49 @@ class Orden(models.Model):
         ('MENUDEO', 'Menudeo'),
     ]
 
-    # Resuelve: "Vincular a ventas de cada una (vendedoras)"
-    vendedor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
-    producto = models.ForeignKey(Producto, on_delete=models.PROTECT)
-    cantidad = models.IntegerField()
+    vendedor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name="ventas")
+    cliente = models.CharField(max_length=100, default="Público General")
     fecha_venta = models.DateTimeField(auto_now_add=True)
-    
     tipo_venta = models.CharField(max_length=10, choices=TIPO_PRECIO, default='MENUDEO')
     estatus = models.CharField(max_length=20, choices=ESTATUS_CHOICES, default='PENDIENTE')
     
-    # Resuelve: "Se administra por equipos" (Opcional, si quieres asignar un equipo de trabajo)
-    equipo_responsable = models.CharField(max_length=50, blank=True, null=True, help_text="Equipo A, B, etc.")
+    # Asignación de equipo responsable de esta orden
+    equipo_responsable = models.ForeignKey(Equipo, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        verbose_name_plural = "Ordenes de Trabajo"
 
     @property
-    def total_venta(self):
-        # Calcula el precio automáticamente según si es Mayoreo o Menudeo
-        precio_unitario = self.producto.precio_mayoreo if self.tipo_venta == 'MAYOREO' else self.producto.precio_menudeo
-        return precio_unitario * self.cantidad
+    def total_orden(self):
+        return sum([item.subtotal for item in self.detalles.filter(activo=True)])
+
+    def __str__(self):
+        return f"Orden #{self.id} - {self.cliente} ({self.estatus})"
+
+# --- 6. DETALLE DE ORDEN (Items individuales) ---
+class DetalleOrden(ModeloBase):
+    """
+    Aquí es donde dices QUÉ productos lleva la orden.
+    """
+    orden = models.ForeignKey(Orden, on_delete=models.CASCADE, related_name='detalles')
+    producto = models.ForeignKey(Producto, on_delete=models.PROTECT)
+    cantidad = models.IntegerField()
+    
+    # Guardamos el precio al momento de la venta por si cambia el precio del producto después
+    precio_unitario_congelado = models.DecimalField(max_digits=10, decimal_places=2, blank=True)
+
+    def save(self, *args, **kwargs):
+        # Automáticamente jalamos el precio correcto según el tipo de venta de la orden
+        if not self.precio_unitario_congelado:
+            if self.orden.tipo_venta == 'MAYOREO':
+                self.precio_unitario_congelado = self.producto.precio_mayoreo
+            else:
+                self.precio_unitario_congelado = self.producto.precio_menudeo
+        super().save(*args, **kwargs)
+
+    @property
+    def subtotal(self):
+        return self.cantidad * self.precio_unitario_congelado
+
+    def __str__(self):
+        return f"{self.cantidad}x {self.producto.nombre}"
