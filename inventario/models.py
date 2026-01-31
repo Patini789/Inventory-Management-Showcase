@@ -46,7 +46,7 @@ class Producto(models.Model):
     precio_mayoreo = models.DecimalField(max_digits=10, decimal_places=2)
     precio_menudeo = models.DecimalField(max_digits=10, decimal_places=2)
     
-    # Resuelve: " de obra" (costo fijo por producto o calculado)
+    # Resuelve: "Mano de obra" (costo fijo por producto o calculado)
     costo_mano_obra = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     
     # Resuelve: "Brindar un stock de exhibición"
