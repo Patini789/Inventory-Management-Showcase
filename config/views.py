@@ -1,5 +1,5 @@
 from django.views.generic import View
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.db.models import F
 from inventario.models import Material
 from django.contrib.auth.mixins import LoginRequiredMixin
