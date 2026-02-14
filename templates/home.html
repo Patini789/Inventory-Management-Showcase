@@ -1,75 +1,155 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - {{ rol }}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Dashboard - {{ rol }}</title>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    </head>
+    <body class="bg-light">
 
-    <nav class="navbar navbar-dark bg-dark mb-4">
-        <div class="container">
-            <span class="navbar-brand">Sistema Taller - <strong>{{ rol }}</strong></span>
-            <div class="d-flex">
-                <span class="navbar-text me-3">Bienvenido, {{ user.username }}</span>
-                <form action="{% url 'logout' %}" method="post">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
-                </form>
+        <nav class="navbar navbar-dark bg-dark mb-4">
+            <div class="container">
+                <span class="navbar-brand">Sistema Taller - <strong>{{ rol }}</strong></span>
+                <div class="d-flex">
+                    <span class="navbar-text me-3">Bienvenido, {{ user.username }}</span>
+                    <form action="{% url 'logout' %}" method="post">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
+                    </form>
+                </div>
             </div>
-        </div>
-    </nav>
+        </nav>
 
-    <div class="container">
-        {% if rol == 'Administrador del taller' or rol == 'Encargado de inventario' %}
+        <div class="container">
+            {% if rol == 'Administrador del taller' or rol == 'Encargado de inventario' %}
+                {% if rol == 'Administrador del taller' or rol == 'Encargado de inventario' %}
+                <div class="col-12 mt-5">
+    <div class="card shadow-sm">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <h4 class="mb-0">📋 Catálogo de Productos</h4>
+            <a href="{% url 'crear_producto' %}" class="btn btn-success btn-sm">+ Nuevo</a>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-center">Icono</th>
+                        <th>Producto</th>
+                        <th>Precios</th>
+                        <th class="text-center">Stock / Estatus</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in productos %}
+                    <tr>
+                        <td class="text-center align-middle" style="font-size: 1.5rem;">
+                            {% if p.icono_representativo %}
+                                <i class="{{ p.icono_representativo.icono }} text-primary"></i>
+                            {% else %}
+                                <span class="text-muted">📦</span>
+                            {% endif %}
+                        </td>
+                        <td class="align-middle">
+                            <strong>{{ p.nombre }}</strong><br>
+                            <small class="text-muted">{{ p.descripcion|default:"Sin descripción"|truncatechars:50 }}</small>
+                        </td>
+                        <td class="align-middle">
+                            <span class="badge bg-info text-dark">Menudeo: ${{ p.precio_menudeo }}</span><br>
+                            <small>Mayoreo: ${{ p.precio_mayoreo }}</small>
+                        </td>
+                        <td class="text-center align-middle">
+                            {% if p.stock_exhibicion > 0 %}
+                                <span class="badge bg-success">
+                                    ✅ En Existencia ({{ p.stock_exhibicion }})
+                                </span>
+                            {% else %}
+                                <span class="badge bg-danger">
+                                    ⚠️ Sin Stock
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="align-middle">
+                            <a href="{% url 'eliminar_producto' p.id %}" class="btn btn-outline-danger btn-sm" onclick="return confirm('¿Desactivar producto?')">❌</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center p-4">No hay productos registrados aún.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
             <div class="row">
-                <div class="col-12">
-                    <h3>Alertas de Material</h3>
-                    <hr>
+                <div class="col-12 d-flex justify-content-between align-items-center">
+                    <h3>Panel de Control</h3>
+                    
+                    {% if rol == 'Administrador del taller' %}
+                    <div>
+                        <a href="/admin/inventario/iconos/" class="btn btn-secondary" target="_blank">
+                            ⚙️ Gestionar Iconos
+                        </a>
+                        <a href="{% url 'crear_producto' %}" class="btn btn-success">
+                            + Nuevo Producto
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+                <hr>
+
+                <div class="col-12 mt-3">
+                    <h4>Alertas de Stock</h4>
                 </div>
                 {% if alerta %}
-                    {% for item in alerta %}
-                    <div class="col-md-4 mb-3">
-                        <div class="card border-danger shadow-sm">
-                            <div class="card-body">
-                                <h5 class="card-title text-danger">{{ item.nombre }}</h5>
-                                <p class="card-text">
-                                    <strong>Stock actual:</strong> {{ item.stock_actual }} {{ item.unidad_medida }}<br>
-                                    <small class="text-muted">Mínimo requerido: {{ item.stock_minimo }}</small>
-                                </p>
-                                <div class="progress" style="height: 10px;">
-                                    <div class="progress-bar bg-danger" style="width: 25%"></div>
+                    {% endif %}
+            </div>
+        {% endif %}
+                    {% if alerta %}
+                        {% for item in alerta %}
+                        <div class="col-md-4 mb-3">
+                            <div class="card border-danger shadow-sm">
+                                <div class="card-body">
+                                    <h5 class="card-title text-danger">{{ item.nombre }}</h5>
+                                    <p class="card-text">
+                                        <strong>Stock actual:</strong> {{ item.stock_actual }} {{ item.unidad_medida }}<br>
+                                        <small class="text-muted">Mínimo requerido: {{ item.stock_minimo }}</small>
+                                    </p>
+                                    <div class="progress" style="height: 10px;">
+                                        <div class="progress-bar bg-danger" style="width: 25%"></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
-                    {% endfor %}
-                {% else %}
-                    <div class="alert alert-success">✅ Todo el material está por encima del mínimo.</div>
-                {% endif %}
-            </div>
-        {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        <div class="alert alert-success">✅ Todo el material está por encima del mínimo.</div>
+                    {% endif %}
+                </div>
+            {% endif %}
 
-        {% if rol == 'Vendedor@' %}
-            <div class="row mt-4 text-center">
-                <div class="col-md-6">
-                    <div class="card p-5 shadow-sm">
-                        <h4>Nueva Venta</h4>
-                        <p>Registra un nuevo pedido aquí</p>
-                        <button class="btn btn-primary btn-lg">+ Crear Orden</button>
+            {% if rol == 'Vendedor@' %}
+                <div class="row mt-4 text-center">
+                    <div class="col-md-6">
+                        <div class="card p-5 shadow-sm">
+                            <h4>Nueva Venta</h4>
+                            <p>Registra un nuevo pedido aquí</p>
+                            <button class="btn btn-primary btn-lg">+ Crear Orden</button>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card p-5 shadow-sm">
+                            <h4>Mis Comisiones</h4>
+                            <p>Total acumulado: <strong>$0.00</strong></p>
+                        </div>
                     </div>
                 </div>
-                <div class="col-md-6">
-                    <div class="card p-5 shadow-sm">
-                        <h4>Mis Comisiones</h4>
-                        <p>Total acumulado: <strong>$0.00</strong></p>
-                    </div>
-                </div>
-            </div>
-        {% endif %}
-    </div>
+            {% endif %}
+        </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    </body>
+    </html>

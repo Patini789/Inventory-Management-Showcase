@@ -1,1 +1,42 @@
-hola
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Inventario de Productos</h2>
+        
+        {% if user.is_superuser %}
+            <a href="{% url 'crear_producto' %}" class="btn btn-success">
+                + Nuevo Producto
+            </a>
+        {% endif %}
+    </div>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Producto</th>
+                <th>Precio</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in productos %}
+            <tr>
+                <td>{{ p.nombre }}</td>
+                <td>${{ p.precio_menudeo }}</td>
+                <td>{{ p.get_estado_display }}</td>
+                <td>
+                    <a href="#" class="btn btn-sm btn-info">Ver</a>
+
+                    {% if user.is_superuser %}
+                        <a href="{% url 'eliminar_producto' p.id %}" 
+                           class="btn btn-sm btn-danger"
+                           onclick="return confirm('¿Seguro que quieres dejar de vender este producto?');">
+                           Quitar
+                        </a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

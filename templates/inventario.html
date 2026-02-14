@@ -1,0 +1,7 @@
+<select name="icono_id" class="form-select">
+    {% for icon in iconos %}
+        <option value="{{ icon.id }}">
+            <i class="{{ icon.icono }}"></i> {{ icon.nombre }}
+        </option>
+    {% endfor %}
+</select>

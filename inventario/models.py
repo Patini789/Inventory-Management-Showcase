@@ -89,6 +89,17 @@ class Producto(ModeloBase):
     
     stock_exhibicion = models.IntegerField(default=0, verbose_name="Stock en Showroom")
 
+    ESTADOS_CHOICES = [
+        ('proceso', 'En Fabricación'),
+        ('terminado', 'Creado / Listo'),
+        ('recibido', 'Recibido en Almacén'),
+    ]
+
+    icono_representativo = models.ForeignKey('Iconos', on_delete=models.SET_NULL, null=True, blank=True)
+
+    estado = models.CharField(max_length=20, choices=ESTADOS_CHOICES, default='proceso')
+    descripcion = models.TextField(blank=True, null=True)
+
     def __str__(self):
         return self.nombre
 
@@ -177,3 +188,15 @@ class DetalleOrden(ModeloBase):
 
     def __str__(self):
         return f"{self.cantidad}x {self.producto.nombre}"
+    
+
+class Iconos(ModeloBase):
+    nombre = models.CharField(max_length=100)
+    # Lista de iconos predefinidos para elegir
+    ICONOS_CHOICES = [
+        ('bi-box', 'Caja'),
+        ('bi-cart', 'Carrito'),
+        ('bi-tools', 'Herramientas'),
+        ('bi-truck', 'Camión'),
+    ]
+    icono = models.CharField(max_length=50, choices=ICONOS_CHOICES, default='bi-box')
