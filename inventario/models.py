@@ -87,17 +87,17 @@ class Producto(ModeloBase):
     precio_menudeo = models.DecimalField(max_digits=10, decimal_places=2)
     costo_mano_obra = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     
-    stock_exhibicion = models.IntegerField(default=0, verbose_name="Stock en Showroom")
+    stock_exhibicion = models.IntegerField(default=0, verbose_name="Stock en Exibición")
 
-    ESTADOS_CHOICES = [
-        ('proceso', 'En Fabricación'),
-        ('terminado', 'Creado / Listo'),
-        ('recibido', 'Recibido en Almacén'),
-    ]
+    #ESTADOS_CHOICES = [
+    #    ('proceso', 'En Fabricación'),
+    #    ('terminado', 'Creado / Listo'),
+    #    ('recibido', 'Recibido en Almacén'),
+    #]
 
     icono_representativo = models.ForeignKey('Iconos', on_delete=models.SET_NULL, null=True, blank=True)
 
-    estado = models.CharField(max_length=20, choices=ESTADOS_CHOICES, default='proceso')
+    #estado = models.CharField(max_length=20, choices=ESTADOS_CHOICES, default='proceso')
     descripcion = models.TextField(blank=True, null=True)
 
     def __str__(self):

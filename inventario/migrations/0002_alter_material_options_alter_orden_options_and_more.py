@@ -137,7 +137,7 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='producto',
             name='stock_exhibicion',
-            field=models.IntegerField(default=0, verbose_name='Stock en Showroom'),
+            field=models.IntegerField(default=0, verbose_name='Stock en Exhibición'),
         ),
         migrations.AlterField(
             model_name='receta',

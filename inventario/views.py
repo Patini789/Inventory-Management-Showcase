@@ -1,7 +1,7 @@
 # inventario/views.py
 
 from django.shortcuts import redirect, get_object_or_404, render
-from inventario.models import Material, Producto, Iconos
+from inventario.models import Material, Orden, Producto, Iconos
 from django.db.models import F
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
@@ -14,6 +14,10 @@ def dashboard_inventario(request):
     # 2. Traemos TODOS los productos activos para que la tabla del HTML funcione
     productos_catalogo = Producto.objects.filter(activo=True)
     
+    ordenes_activas = Orden.objects.exclude(
+        estatus__in=['TERMINADO', 'ENTREGADO', 'CANCELADO']
+    ).filter(activo=True).order_by('fecha_venta')
+    
     # 3. Determinamos el rol (temporalmente, luego usaremos los Grupos de Django)
     # Por ahora, si es superusuario, es el jefe. Si no, asumimos que es inventario.
     rol_actual = 'Administrador del taller' if request.user.is_superuser else 'Encargado de inventario'
@@ -22,10 +26,11 @@ def dashboard_inventario(request):
     context = {
         'alerta': alerta_stock,     # El HTML usa {% for item in alerta %}
         'productos': productos_catalogo, # El HTML usa {% for p in productos %}
-        'rol': rol_actual           # El HTML usa {% if rol == ... %}
+        'rol': rol_actual,           # El HTML usa {% if rol == ... %}
+        'ordenes_activas': ordenes_activas    # El HTML usa {% for o in ordenes %}
     }
     
-    # Renderizamos el template correcto
+    print("¡¡¡HOLA, SÍ ESTOY ENTRANDO A DASHBOARD_INVENTARIO!!!")
     return render(request, 'home.html', context)
 
 def es_superuser(user):
