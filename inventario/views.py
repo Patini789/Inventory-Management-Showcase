@@ -1,50 +1,71 @@
-import django
+# inventario/views.py
+
 from django.shortcuts import redirect, get_object_or_404, render
 from inventario.models import Material, Producto, Iconos
 from django.db.models import F
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 
-# Create your views here.
-def dasboard_inventario(request):
-    # Filtramos solo los materiales que están por debajo del mínimo definido
+# Corrección de la vista del dashboard
+def dashboard_inventario(request):
+    # 1. Traemos las alertas (como ya lo hacías)
     alerta_stock = Material.objects.filter(stock_actual__lte=F('stock_minimo'))
     
-    return render(request, 'core/dashboard.html', {
-        'alertas': alerta_stock
-    })
+    # 2. Traemos TODOS los productos activos para que la tabla del HTML funcione
+    productos_catalogo = Producto.objects.filter(activo=True)
+    
+    # 3. Determinamos el rol (temporalmente, luego usaremos los Grupos de Django)
+    # Por ahora, si es superusuario, es el jefe. Si no, asumimos que es inventario.
+    rol_actual = 'Administrador del taller' if request.user.is_superuser else 'Encargado de inventario'
+
+    # 4. Mandamos EXACTAMENTE las variables que el home.html espera
+    context = {
+        'alerta': alerta_stock,     # El HTML usa {% for item in alerta %}
+        'productos': productos_catalogo, # El HTML usa {% for p in productos %}
+        'rol': rol_actual           # El HTML usa {% if rol == ... %}
+    }
+    
+    # Renderizamos el template correcto
+    return render(request, 'home.html', context)
 
 def es_superuser(user):
     return user.is_superuser
 
  
    #nota: solo administradores pueden crear productos, no los encargados de inventario, para evitar errores en la creación de productos y su receta. Solo el admin puede crear productos, pero el encargado de inventario puede actualizar su estado a terminado o recibido.
-@user_passes_test(es_superuser)
+@user_passes_test(lambda u: u.is_superuser) # Forma más limpia de verificar superusuario
 def crear_producto(request):
     if request.method == 'POST':
-        descripcion = request.POST.get('descripcion')
-        stock = request.POST.get('stock_exhibicion', 0)
+        # Recogemos los datos del formulario
         nombre = request.POST.get('nombre')
-        precio_menudeo = request.POST.get('precio_menudeo')
-        precio_mayoreo = request.POST.get('precio_mayoreo')
+        descripcion = request.POST.get('descripcion', '') # Por defecto vacío si no viene
+        precio_menudeo = request.POST.get('precio_menudeo', 0)
+        precio_mayoreo = request.POST.get('precio_mayoreo', 0)
+        stock = request.POST.get('stock_exhibicion', 0)
         icono_id = request.POST.get('icono_representativo')
         
-        # Validación básica
+        # Validación: Solo guardamos si hay nombre y precio
         if nombre and precio_menudeo:
             nuevo_prod = Producto(
                 nombre=nombre,
+                descripcion=descripcion,
                 precio_menudeo=precio_menudeo,
                 precio_mayoreo=precio_mayoreo,
-                stock_exhibicion=request.POST.get('stock', 0),
-                estado='terminado' # O el estado que prefieras por defecto
-                )
-        if icono_id:
-            nuevo_prod.icono_representativo_id = icono_id
+                stock_exhibicion=stock,
+                estado='terminado'
+            )
             
-        nuevo_prod.save()
-        messages.success(request, f'Producto "{nombre}" creado exitosamente.')
-        return redirect('home') # O a tu lista de inventario
-        # GET: Mostrar el formulario
+            # Asignamos el icono si el usuario eligió uno
+            if icono_id:
+                nuevo_prod.icono_representativo_id = icono_id
+                
+            nuevo_prod.save() # AHORA SÍ está protegido dentro del IF
+            messages.success(request, f'Producto "{nombre}" creado exitosamente.')
+            return redirect('home') # Asumiendo que en urls.py tu dashboard se llama 'home'
+        else:
+            messages.error(request, 'El nombre y el precio de menudeo son obligatorios.')
+
+    # Si NO es un POST (es decir, solo entró a ver la página)
     iconos = Iconos.objects.filter(activo=True)
     return render(request, 'crear_producto.html', {'iconos': iconos})
 

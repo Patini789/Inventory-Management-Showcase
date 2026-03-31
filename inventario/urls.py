@@ -3,7 +3,7 @@ from . import views
 
 urlpatterns = [
     # Dashboard específico de inventario (si lo usas separado del home)
-    path('dashboard/', views.dasboard_inventario, name='dashboard_inventario'),
+    path('dashboard/', views.dashboard_inventario, name='dashboard_inventario'),
     
     # Rutas de productos
     path('producto/nuevo/', views.crear_producto, name='crear_producto'),

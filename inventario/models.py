@@ -163,23 +163,25 @@ class Orden(ModeloBase):
 
 # --- 6. DETALLE DE ORDEN (Items individuales) ---
 class DetalleOrden(ModeloBase):
-    """
-    Aquí es donde dices QUÉ productos lleva la orden.
-    """
     orden = models.ForeignKey(Orden, on_delete=models.CASCADE, related_name='detalles')
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT)
     cantidad = models.IntegerField()
     
-    # Guardamos el precio al momento de la venta por si cambia el precio del producto después
     precio_unitario_congelado = models.DecimalField(max_digits=10, decimal_places=2, blank=True)
+    # NUEVO: Congelamos el costo de los materiales al momento de la venta
+    costo_materiales_congelado = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
 
     def save(self, *args, **kwargs):
-        # Automáticamente jalamos el precio correcto según el tipo de venta de la orden
         if not self.precio_unitario_congelado:
             if self.orden.tipo_venta == 'MAYOREO':
                 self.precio_unitario_congelado = self.producto.precio_mayoreo
             else:
                 self.precio_unitario_congelado = self.producto.precio_menudeo
+        
+        # NUEVO: Guardamos cuánto costaba fabricarlo exactamente hoy
+        if not self.costo_materiales_congelado:
+            self.costo_materiales_congelado = self.producto.calcular_costo_materiales()
+            
         super().save(*args, **kwargs)
 
     @property
