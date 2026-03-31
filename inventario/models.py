@@ -160,6 +160,19 @@ class Orden(ModeloBase):
 
     def __str__(self):
         return f"Orden #{self.id} - {self.cliente} ({self.estatus})"
+    iva_porcentaje = models.DecimalField(max_digits=5, decimal_places=2, default=16.00, help_text="Porcentaje de IVA a aplicar")
+    
+    @property
+    def subtotal_antes_iva(self):
+        return sum([item.subtotal for item in self.detalles.filter(activo=True)])
+
+    @property
+    def total_iva(self):
+        return self.subtotal_antes_iva * (self.iva_porcentaje / 100)
+
+    @property
+    def total_con_iva(self):
+        return self.subtotal_antes_iva + self.total_iva
 
 # --- 6. DETALLE DE ORDEN (Items individuales) ---
 class DetalleOrden(ModeloBase):
@@ -202,3 +215,13 @@ class Iconos(ModeloBase):
         ('bi-truck', 'Camión'),
     ]
     icono = models.CharField(max_length=50, choices=ICONOS_CHOICES, default='bi-box')
+    
+class PedidoMaterial(ModeloBase):
+    material = models.ForeignKey(Material, on_delete=models.CASCADE)
+    cantidad = models.DecimalField(max_digits=10, decimal_places=2)
+    fecha_esperada = models.DateField(help_text="¿Cuándo llega el material?")
+    recibido = models.BooleanField(default=False)
+    notas = models.CharField(max_length=255, blank=True)
+
+    def __str__(self):
+        return f"{self.cantidad} {self.material.nombre} - Llega el {self.fecha_esperada}"

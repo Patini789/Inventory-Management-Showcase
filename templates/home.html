@@ -132,6 +132,21 @@
                 </div>
             {% endif %}
             <div class="col-12 mt-5">
+    <div class="col-12 mt-4">
+    <h4>📅 Próximas Llegadas de Material</h4>
+    <div class="list-group shadow-sm">
+        {% for pedido in proximas_entregas %}
+            <div class="list-group-item d-flex justify-content-between align-items-center">
+                <span>
+                    <strong>{{ pedido.material.nombre }}</strong>: {{ pedido.cantidad }} {{ pedido.material.unidad_medida }}
+                </span>
+                <span class="badge bg-primary rounded-pill">Llega: {{ pedido.fecha_esperada|date:"l d" }}</span>
+            </div>
+        {% empty %}
+            <div class="list-group-item text-muted">No hay pedidos pendientes de proveedores.</div>
+        {% endfor %}
+    </div>
+</div>
     <h4 class="mb-3">🚧 Órdenes en Producción / Pendientes</h4>
     <div class="row">
         {% for orden in ordenes_activas %}
@@ -159,6 +174,21 @@
                             <li class="list-group-item px-0 py-1 text-muted border-0">Sin productos registrados</li>
                         {% endfor %}
                     </ul>
+                    <ul class="list-group list-group-flush mb-3">
+                        </ul>
+                    
+                    <div class="d-grid mt-3">
+                        <form action="{% url 'avanzar_orden' orden.id %}" method="POST">
+                            {% csrf_token %}
+                            {% if orden.estatus == 'PENDIENTE' %}
+                                <button type="submit" class="btn btn-warning w-100">⚙️ Iniciar Producción</button>
+                            {% elif orden.estatus == 'PRODUCCION' %}
+                                <button type="submit" class="btn btn-success w-100">✅ Marcar como Terminado</button>
+                            {% elif orden.estatus == 'TERMINADO' %}
+                                <button type="submit" class="btn btn-primary w-100">🚚 Entregar a Cliente</button>
+                            {% endif %}
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>

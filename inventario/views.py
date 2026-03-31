@@ -98,3 +98,21 @@ def actualizar_estado_producto(request, pk):
         producto.save()
         return redirect('almacen')
         
+def avanzar_estatus_orden(request, orden_id):
+    if request.method == 'POST':
+        orden = get_object_or_404(Orden, id=orden_id)
+        
+        # Lógica de avance (máquina de estados simple)
+        if orden.estatus == 'PENDIENTE':
+            orden.estatus = 'PRODUCCION'
+            messages.success(request, f'Orden #{orden.id} iniciada en producción.')
+        elif orden.estatus == 'PRODUCCION':
+            orden.estatus = 'TERMINADO'
+            messages.success(request, f'Orden #{orden.id} terminada exitosamente.')
+        elif orden.estatus == 'TERMINADO':
+            orden.estatus = 'ENTREGADO'
+            messages.success(request, f'Orden #{orden.id} marcada como entregada.')
+            
+        orden.save()
+        
+    return redirect('home') # Los devolvemos al dashboard
