@@ -1,44 +1,29 @@
 # inventario/views.py
-
 from django.shortcuts import redirect, get_object_or_404, render
-from inventario.models import Material, Orden, Producto, Iconos
+from inventario.models import Material, Orden, Producto, Iconos, PedidoMaterial
 from django.db.models import F
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 
-# Corrección de la vista del dashboard
-def dashboard_inventario(request):
-    # 1. Traemos las alertas (como ya lo hacías)
-    alerta_stock = Material.objects.filter(stock_actual__lte=F('stock_minimo'))
-    
-    # 2. Traemos TODOS los productos activos para que la tabla del HTML funcione
-    productos_catalogo = Producto.objects.filter(activo=True)
-    
-    ordenes_activas = Orden.objects.exclude(
-        estatus__in=['TERMINADO', 'ENTREGADO', 'CANCELADO']
-    ).filter(activo=True).order_by('fecha_venta')
-    
-    # 3. Determinamos el rol (temporalmente, luego usaremos los Grupos de Django)
-    # Por ahora, si es superusuario, es el jefe. Si no, asumimos que es inventario.
-    rol_actual = 'Administrador del taller' if request.user.is_superuser else 'Encargado de inventario'
+"""
+TODO Crear forma de agregar materiales al inventario solo para jefe/admin, con su cantidad, unidad de medida, y proveedor. 
+TODO Encargado de admin y jefe puedan agregar materiales cantidad, proveedor, cuando se entreguen las ordenes de materiales.
+Ademas de crear ordenes de materiales desde la interfaz de inventario, el encargado de inventario puede marcar como recibidos los pedidos de materiales, y el sistema actualiza el stock automáticamente.
+TODO Crear forma de retroceder el estatus de una orden, por ejemplo si se marca como terminada por error, que el encargado de inventario pueda marcarla como en producción nuevamente.
+TODO Crear una forma de observar pedidos pasados y terminados en una vista .html separada para el encargado de inventario, con filtros por fecha, cliente, estatus, folio, etc.
+"""
 
-    # 4. Mandamos EXACTAMENTE las variables que el home.html espera
-    context = {
-        'alerta': alerta_stock,     # El HTML usa {% for item in alerta %}
-        'productos': productos_catalogo, # El HTML usa {% for p in productos %}
-        'rol': rol_actual,           # El HTML usa {% if rol == ... %}
-        'ordenes_activas': ordenes_activas    # El HTML usa {% for o in ordenes %}
-    }
-    
-    print("¡¡¡HOLA, SÍ ESTOY ENTRANDO A DASHBOARD_INVENTARIO!!!")
-    return render(request, 'home.html', context)
+def es_jefe(user):
+    return user.is_superuser or user.groups.filter(name='Jefe').exists()
 
-def es_superuser(user):
-    return user.is_superuser
+def es_almacen(user):
+    return es_jefe(user) or user.groups.filter(name='Almacen').exists()
 
+def es_ventas(user):
+    return es_jefe(user) or user.groups.filter(name='Vendedoras').exists()
  
    #nota: solo administradores pueden crear productos, no los encargados de inventario, para evitar errores en la creación de productos y su receta. Solo el admin puede crear productos, pero el encargado de inventario puede actualizar su estado a terminado o recibido.
-@user_passes_test(lambda u: u.is_superuser) # Forma más limpia de verificar superusuario
+@user_passes_test(es_jefe) # Forma más limpia de verificar superusuario
 def crear_producto(request):
     if request.method == 'POST':
         # Recogemos los datos del formulario
@@ -66,7 +51,7 @@ def crear_producto(request):
                 
             nuevo_prod.save() # AHORA SÍ está protegido dentro del IF
             messages.success(request, f'Producto "{nombre}" creado exitosamente.')
-            return redirect('home') # Asumiendo que en urls.py tu dashboard se llama 'home'
+            return redirect('catalogo_productos') # Asumiendo que en urls.py tu dashboard se llama 'home'
         else:
             messages.error(request, 'El nombre y el precio de menudeo son obligatorios.')
 
@@ -76,7 +61,7 @@ def crear_producto(request):
 
 
 # --- VISTA PARA "BORRAR" (Solo Admin) ---
-@user_passes_test(es_superuser)
+@user_passes_test(es_jefe)
 def eliminar_producto(request, pk):
     # Buscamos el producto, si no existe da error 404
     producto = get_object_or_404(Producto, pk=pk)
@@ -86,9 +71,9 @@ def eliminar_producto(request, pk):
     producto.save()
     
     messages.warning(request, f'El producto "{producto.nombre}" ha sido desactivado y ya no se podrá vender.')
-    return redirect('home') # O a donde tengas tu lista de productos
+    return redirect('catalogo_productos') # O a donde tengas tu lista de productos
 
-
+@user_passes_test(es_almacen) # Solo Jefe y Almacen pueden actualizar el estado
 def actualizar_estado_producto(request, pk):
     producto = get_object_or_404(Producto, pk=pk)
     
@@ -98,6 +83,7 @@ def actualizar_estado_producto(request, pk):
         producto.save()
         return redirect('almacen')
         
+@user_passes_test(es_almacen)
 def avanzar_estatus_orden(request, orden_id):
     if request.method == 'POST':
         orden = get_object_or_404(Orden, id=orden_id)
@@ -115,4 +101,117 @@ def avanzar_estatus_orden(request, orden_id):
             
         orden.save()
         
-    return redirect('home') # Los devolvemos al dashboard
+    return redirect('lista_ordenes') # Los devolvemos al dashboard
+
+@user_passes_test(es_almacen)
+def retroceder_estatus_orden(request, orden_id):
+    if request.method == 'POST':
+        orden = get_object_or_404(Orden, id=orden_id)
+        
+        # Máquina de estados en reversa
+        if orden.estatus == 'ENTREGADO':
+            orden.estatus = 'TERMINADO'
+            messages.warning(request, f'Orden #{orden.id} regresó a TERMINADO.')
+        elif orden.estatus == 'TERMINADO':
+            orden.estatus = 'PRODUCCION'
+            messages.warning(request, f'Orden #{orden.id} regresó a PRODUCCIÓN.')
+        elif orden.estatus == 'PRODUCCION':
+            orden.estatus = 'PENDIENTE'
+            messages.warning(request, f'Orden #{orden.id} regresó a PENDIENTE.')
+            
+        orden.save()
+        
+    return redirect('lista_ordenes')
+
+
+@user_passes_test(es_almacen)
+def recibir_pedido_material(request, pedido_id):
+    if request.method == 'POST':
+        pedido = get_object_or_404(PedidoMaterial, id=pedido_id)
+        
+        if not pedido.recibido:
+            pedido.recibido = True
+            pedido.save() # Al hacer save(), se dispara la lógica que hicimos en models.py sumando el stock
+            messages.success(request, f'Se recibieron {pedido.cantidad} de {pedido.material.nombre}. Stock actualizado.')
+        else:
+            messages.info(request, 'Este pedido ya había sido recibido.')
+            
+    return redirect('llegadas_material') # O a la vista de pedidos de material que tengas
+
+
+@user_passes_test(es_almacen)
+def historial_ordenes(request):
+    # Base: solo lo que ya no está en el taller "activo"
+    ordenes = Orden.objects.filter(
+        estatus__in=['TERMINADO', 'ENTREGADO', 'CANCELADO'],
+        activo=True
+    ).order_by('-fecha_venta')
+    
+    # --- FILTROS DINÁMICOS ---
+    folio = request.GET.get('folio')
+    cliente = request.GET.get('cliente')
+    estatus_filtro = request.GET.get('estatus')
+    fecha_inicio = request.GET.get('fecha_inicio')
+    fecha_fin = request.GET.get('fecha_fin')
+
+    if folio:
+        ordenes = ordenes.filter(id=folio)
+    
+    if cliente:
+        ordenes = ordenes.filter(cliente__icontains=cliente)
+        
+    if estatus_filtro:
+        ordenes = ordenes.filter(estatus=estatus_filtro)
+        
+    if fecha_inicio and fecha_fin:
+        # Filtramos por rango de fecha (asumiendo que fecha_venta es DateTime)
+        ordenes = ordenes.filter(fecha_venta__date__range=[fecha_inicio, fecha_fin])
+
+    context = {
+        'ordenes': ordenes,
+        # Pasamos las opciones de estatus para el select del HTML
+        'opciones_estatus': ['TERMINADO', 'ENTREGADO', 'CANCELADO']
+    }
+    return render(request, 'historial_ordenes.html', context)
+
+# --- NUEVAS VISTAS PARA LOS MÓDULOS SEPARADOS ---
+
+@user_passes_test(es_almacen)
+def lista_ordenes_view(request):
+    ordenes_activas = Orden.objects.exclude(
+        estatus__in=['TERMINADO', 'ENTREGADO', 'CANCELADO']
+    ).filter(activo=True).order_by('fecha_venta')
+    
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    return render(request, 'ordenes.html', {'ordenes_activas': ordenes_activas, 'rol': rol_actual})
+
+@user_passes_test(es_almacen)
+def llegadas_material_view(request):
+    alerta_stock = Material.objects.filter(stock_actual__lte=F('stock_minimo'))
+    proximas_entregas = PedidoMaterial.objects.filter(recibido=False).order_by('fecha_esperada')
+    
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    return render(request, 'llegadas.html', {
+        'alerta': alerta_stock, 
+        'proximas_entregas': proximas_entregas, 
+        'rol': rol_actual
+    })
+
+@user_passes_test(es_almacen)
+def catalogo_productos_view(request):
+    productos = Producto.objects.filter(activo=True)
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    return render(request, 'catalogo.html', {'productos': productos, 'rol': rol_actual})
+
+# --- IMPORTANTE: ACTUALIZA TUS REDIRECTS ---
+# En tu función avanzar_estatus_orden y retroceder_estatus_orden:
+# Cambia: return redirect('home')
+# Por:    return redirect('lista_ordenes')
+
+# En tu función recibir_pedido_material:
+# Cambia: return redirect('home')
+# Por:    return redirect('llegadas_material')
+
+# En tu función eliminar_producto y crear_producto:
+# Cambia: return redirect('home')
+# Por:    return redirect('catalogo_productos')

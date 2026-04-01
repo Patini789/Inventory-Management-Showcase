@@ -1,226 +1,203 @@
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Dashboard - {{ rol }}</title>
-        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    </head>
-    <body class="bg-light">
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menú Principal - Sistema Taller</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
 
-        <nav class="navbar navbar-dark bg-dark mb-4">
-            <div class="container">
-                <span class="navbar-brand">Sistema Taller - <strong>{{ rol }}</strong></span>
-                <div class="d-flex">
-                    <span class="navbar-text me-3">Bienvenido, {{ user.username }}</span>
-                    <form action="{% url 'logout' %}" method="post">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-outline-danger btn-sm">Cerrar Sesión</button>
-                    </form>
-                </div>
-            </div>
-        </nav>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .navbar-brand {
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+        .card {
+            border: none;
+            border-radius: 16px;
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        /* Efecto al pasar el cursor sobre las tarjetas */
+        .hover-lift:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 .5rem 1rem rgba(0,0,0,.08)!important;
+        }
+        /* Caja para los iconos grandes */
+        .icon-box-lg {
+            width: 70px;
+            height: 70px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 20px;
+            font-size: 2rem;
+            margin-bottom: 1.25rem;
+        }
+    </style>
+</head>
+<body>
 
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-5 py-3">
         <div class="container">
-            {% if rol == 'Administrador del taller' or rol == 'Encargado de inventario' %}
-                {% if rol == 'Administrador del taller' or rol == 'Encargado de inventario' %}
-                <div class="col-12 mt-5">
-    <div class="card shadow-sm">
-        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">📋 Catálogo de Productos</h4>
-            <a href="{% url 'crear_producto' %}" class="btn btn-success btn-sm">+ Nuevo</a>
-        </div>
-        <div class="card-body p-0">
-            <table class="table table-hover mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th class="text-center">Icono</th>
-                        <th>Producto</th>
-                        <th>Precios</th>
-                        <th class="text-center">Stock / Estatus</th>
-                        <th>Acciones</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for p in productos %}
-                    <tr>
-                        <td class="text-center align-middle" style="font-size: 1.5rem;">
-                            {% if p.icono_representativo %}
-                                <i class="{{ p.icono_representativo.icono }} text-primary"></i>
-                            {% else %}
-                                <span class="text-muted">📦</span>
-                            {% endif %}
-                        </td>
-                        <td class="align-middle">
-                            <strong>{{ p.nombre }}</strong><br>
-                            <small class="text-muted">{{ p.descripcion|default:"Sin descripción"|truncatechars:50 }}</small>
-                        </td>
-                        <td class="align-middle">
-                            <span class="badge bg-info text-dark">Menudeo: ${{ p.precio_menudeo }}</span><br>
-                            <small>Mayoreo: ${{ p.precio_mayoreo }}</small>
-                            <strong class="text-danger mt-1 d-block">Costo Fab: ${{ p.calcular_costo_materiales }}</strong>
-                        </td>
-                        <td class="text-center align-middle">
-                            {% if p.stock_exhibicion > 0 %}
-                                <span class="badge bg-success">
-                                    ✅ En Existencia ({{ p.stock_exhibicion }})
-                                </span>
-                            {% else %}
-                                <span class="badge bg-danger">
-                                    ⚠️ Sin Stock
-                                </span>
-                            {% endif %}
-                        </td>
-                        <td class="align-middle">
-                            <a href="{% url 'eliminar_producto' p.id %}" class="btn btn-outline-danger btn-sm" onclick="return confirm('¿Desactivar producto?')">❌</a>
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="5" class="text-center p-4">No hay productos registrados aún.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-</div>
-            <div class="row">
-                <div class="col-12 d-flex justify-content-between align-items-center">
-                    <h3>Panel de Control</h3>
-                    
-                    {% if rol == 'Administrador del taller' %}
-                    <div>
-                        <a href="/admin/inventario/iconos/" class="btn btn-secondary" target="_blank">
-                            ⚙️ Gestionar Iconos
-                        </a>
-                        <a href="{% url 'crear_producto' %}" class="btn btn-success">
-                            + Nuevo Producto
-                        </a>
-                    </div>
-                    {% endif %}
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-grid-1x2-fill text-primary me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            </span>
+            <div class="d-flex align-items-center gap-3">
+                <div class="text-secondary small d-none d-sm-block">
+                    <i class="bi bi-person-circle me-1"></i> Bienvenido, <strong class="text-dark">{{ user.username }}</strong>
                 </div>
-                <hr>
+                <form action="{% url 'logout' %}" method="post" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-light text-danger border-0 rounded-pill px-3 py-1 text-sm fw-medium d-flex align-items-center bg-danger-subtle hover-lift">
+                        <i class="bi bi-box-arrow-right me-2"></i> Salir
+                    </button>
+                </form>
+            </div>
+        </div>
+    </nav>
 
-                <div class="col-12 mt-3">
-                    <h4>Alertas de Stock</h4>
+    <div class="container pb-5">
+        
+        {% if messages %}
+            <div class="row justify-content-center mb-4">
+                <div class="col-md-10">
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm border-0 rounded-3" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    {% endfor %}
                 </div>
-                {% if alerta %}
-                    {% endif %}
             </div>
         {% endif %}
-                    {% if alerta %}
-                        {% for item in alerta %}
-                        <div class="col-md-4 mb-3">
-                            <div class="card border-danger shadow-sm">
-                                <div class="card-body">
-                                    <h5 class="card-title text-danger">{{ item.nombre }}</h5>
-                                    <p class="card-text">
-                                        <strong>Stock actual:</strong> {{ item.stock_actual }} {{ item.unidad_medida }}<br>
-                                        <small class="text-muted">Mínimo requerido: {{ item.stock_minimo }}</small>
-                                    </p>
-                                    <div class="progress" style="height: 10px;">
-                                        <div class="progress-bar bg-danger" style="width: 25%"></div>
-                                    </div>
-                                </div>
+
+        <div class="row mb-5 text-center">
+            <div class="col-12">
+                <h2 class="fw-bold text-dark">Panel de Control</h2>
+                <p class="text-muted">Selecciona el módulo al que deseas acceder hoy</p>
+            </div>
+        </div>
+
+        {% if rol == 'Jefe' or rol == 'Almacen' %}
+            <div class="row g-4 justify-content-center">
+                
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-warning-subtle text-warning-emphasis">
+                                <i class="bi bi-tools"></i>
+                            </div>
+                            <h5 class="fw-semibold text-dark">Órdenes Activas</h5>
+                            <p class="text-muted small mb-4">Ver órdenes pendientes y controlar el estado de la producción.</p>
+                            <a href="{% url 'lista_ordenes' %}" class="btn btn-light text-warning-emphasis w-100 mt-auto fw-medium stretched-link border-0 bg-light">Entrar al Taller</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-info-subtle text-info-emphasis">
+                                <i class="bi bi-box-seam"></i>
+                            </div>
+                            <h5 class="fw-semibold text-dark">Llegadas de Material</h5>
+                            <p class="text-muted small mb-4">Gestionar la recepción de insumos de proveedores.</p>
+                            <a href="{% url 'llegadas_material' %}" class="btn btn-light text-info-emphasis w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Bodega</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-secondary-subtle text-secondary">
+                                <i class="bi bi-journal-text"></i>
+                            </div>
+                            <h5 class="fw-semibold text-dark">Catálogo de Productos</h5>
+                            <p class="text-muted small mb-4">Ver inventario, precios y existencias disponibles.</p>
+                            <a href="{% url 'catalogo_productos' %}" class="btn btn-light text-secondary w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Catálogo</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-dark text-white">
+                                <i class="bi bi-clock-history"></i>
+                            </div>
+                            <h5 class="fw-semibold text-dark">Historial de Órdenes</h5>
+                            <p class="text-muted small mb-4">Consultar el registro de trabajos entregados o cancelados.</p>
+                            <a href="{% url 'historial_ordenes' %}" class="btn btn-light text-dark w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Historial</a>
+                        </div>
+                    </div>
+                </div>
+
+                {% if rol == 'Jefe' %}
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative border border-primary-subtle bg-primary-subtle">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-white text-primary shadow-sm">
+                                <i class="bi bi-stars"></i>
+                            </div>
+                            <h5 class="fw-semibold text-primary-emphasis">Nuevo Producto</h5>
+                            <p class="text-primary-emphasis opacity-75 small mb-4">Crear artículos y armar nuevas recetas para el sistema.</p>
+                            <a href="{% url 'crear_producto' %}" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">+ Crear Producto</a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+            </div>
+        {% endif %} 
+        
+        {% if rol == 'Vendedoras' %}
+            <div class="row g-4 justify-content-center">
+                
+                <div class="col-md-6 col-lg-5">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative border border-primary-subtle bg-primary-subtle">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-white text-primary shadow-sm">
+                                <i class="bi bi-receipt"></i>
+                            </div>
+                            <h5 class="fw-semibold text-primary-emphasis">Nueva Venta</h5>
+                            <p class="text-primary-emphasis opacity-75 mb-4">Registra un nuevo pedido para enviar a producción al taller.</p>
+                            <a href="#" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">
+                                <i class="bi bi-plus-lg me-1"></i> Crear Orden
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-5">
+                    <div class="card shadow-sm h-100 text-center p-4 position-relative">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-success-subtle text-success">
+                                <i class="bi bi-cash-coin"></i>
+                            </div>
+                            <h5 class="fw-semibold text-dark">Mis Comisiones</h5>
+                            <p class="text-muted small mb-3">Total acumulado por ventas en el mes actual.</p>
+                            <div class="mt-auto w-100 bg-light rounded-3 py-3 border">
+                                <h2 class="text-success mb-0 fw-bold">$0.00</h2>
                             </div>
                         </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="alert alert-success">✅ Todo el material está por encima del mínimo.</div>
-                    {% endif %}
-                </div>
-            {% endif %}
-            <div class="col-12 mt-5">
-    <div class="col-12 mt-4">
-    <h4>📅 Próximas Llegadas de Material</h4>
-    <div class="list-group shadow-sm">
-        {% for pedido in proximas_entregas %}
-            <div class="list-group-item d-flex justify-content-between align-items-center">
-                <span>
-                    <strong>{{ pedido.material.nombre }}</strong>: {{ pedido.cantidad }} {{ pedido.material.unidad_medida }}
-                </span>
-                <span class="badge bg-primary rounded-pill">Llega: {{ pedido.fecha_esperada|date:"l d" }}</span>
-            </div>
-        {% empty %}
-            <div class="list-group-item text-muted">No hay pedidos pendientes de proveedores.</div>
-        {% endfor %}
-    </div>
-</div>
-    <h4 class="mb-3">🚧 Órdenes en Producción / Pendientes</h4>
-    <div class="row">
-        {% for orden in ordenes_activas %}
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm {% if orden.estatus == 'PENDIENTE' %}border-danger{% else %}border-warning{% endif %}">
-                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                    <strong>Folio #{{ orden.id }}</strong>
-                    <span class="badge {% if orden.estatus == 'PENDIENTE' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
-                        {{ orden.get_estatus_display }}
-                    </span>
-                </div>
-                <div class="card-body">
-                    <p class="mb-1"><strong>Cliente:</strong> {{ orden.cliente }}</p>
-                    <p class="mb-1"><strong>Fecha:</strong> {{ orden.fecha_venta|date:"d M Y" }}</p>
-                    <p class="mb-2"><strong>Equipo:</strong> {{ orden.equipo_responsable.nombre|default:"Sin asignar" }}</p>
-                    
-                    <hr>
-                    <h6 class="text-muted mb-2">A fabricar:</h6>
-                    <ul class="list-group list-group-flush mb-3">
-                        {% for detalle in orden.detalles.all %}
-                            <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center border-0">
-                                <span>{{ detalle.cantidad }}x {{ detalle.producto.nombre }}</span>
-                            </li>
-                        {% empty %}
-                            <li class="list-group-item px-0 py-1 text-muted border-0">Sin productos registrados</li>
-                        {% endfor %}
-                    </ul>
-                    <ul class="list-group list-group-flush mb-3">
-                        </ul>
-                    
-                    <div class="d-grid mt-3">
-                        <form action="{% url 'avanzar_orden' orden.id %}" method="POST">
-                            {% csrf_token %}
-                            {% if orden.estatus == 'PENDIENTE' %}
-                                <button type="submit" class="btn btn-warning w-100">⚙️ Iniciar Producción</button>
-                            {% elif orden.estatus == 'PRODUCCION' %}
-                                <button type="submit" class="btn btn-success w-100">✅ Marcar como Terminado</button>
-                            {% elif orden.estatus == 'TERMINADO' %}
-                                <button type="submit" class="btn btn-primary w-100">🚚 Entregar a Cliente</button>
-                            {% endif %}
-                        </form>
                     </div>
                 </div>
-            </div>
-        </div>
-        {% empty %}
-        <div class="col-12">
-            <div class="alert alert-info shadow-sm">
-                ✅ No hay carros pendientes de fabricación. ¡El taller está al día!
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-</div>
 
-            {% if rol == 'Vendedor@' %}
-                <div class="row mt-4 text-center">
-                    <div class="col-md-6">
-                        <div class="card p-5 shadow-sm">
-                            <h4>Nueva Venta</h4>
-                            <p>Registra un nuevo pedido aquí</p>
-                            <button class="btn btn-primary btn-lg">+ Crear Orden</button>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="card p-5 shadow-sm">
-                            <h4>Mis Comisiones</h4>
-                            <p>Total acumulado: <strong>$0.00</strong></p>
-                        </div>
-                    </div>
-                </div>
-            {% endif %}
-        </div>
+            </div>
+        {% endif %}
 
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    </body>
-    </html>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

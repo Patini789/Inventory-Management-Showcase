@@ -107,7 +107,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'es-es'
 
-TIME_ZONE = 'UTC' #TODO actualizar zona horaria
+TIME_ZONE = 'America/Mexico_City' #TODO actualizar zona horaria
 
 USE_I18N = True
 

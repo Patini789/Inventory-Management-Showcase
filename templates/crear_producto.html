@@ -1,63 +1,159 @@
-{% extends 'base.html' %} {% block content %}
-<div class="container mt-4">
-    <div class="card shadow">
-        <div class="card-header bg-primary text-white">
-            <h3>🛒 Nuevo Producto</h3>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nuevo Producto - Sistema Taller</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .navbar-brand {
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+        .card {
+            border: none;
+            border-radius: 16px;
+        }
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            padding: 0.75rem 1rem;
+        }
+        .form-control:focus, .form-select:focus {
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+            border-color: #86b7fe;
+            background-color: #fff !important;
+        }
+        .input-group-text {
+            border-radius: 8px 0 0 8px;
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            color: #6c757d;
+        }
+        .form-label {
+            font-weight: 500;
+            color: #495057;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-5 py-3">
+        <div class="container">
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-box-seam text-primary me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| Nuevo Producto</span>
+            </span>
+            <a href="{% url 'home' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
+                <i class="bi bi-x-lg me-1"></i> Cancelar
+            </a>
         </div>
-        <div class="card-body">
-            <form method="post">
-                {% csrf_token %}
-                
-                <div class="mb-3">
-                    <label class="form-label">Nombre del Producto *</label>
-                    <input type="text" name="nombre" class="form-control" required placeholder="Ej: Carro HotDogs 200x100x50 cm">
-                </div>
+    </nav>
 
-                <div class="mb-3">
-                    <label class="form-label">Descripción</label>
-                    <textarea name="descripcion" class="form-control" rows="3" placeholder="Detalles del servicio o producto..."></textarea>
-                </div>
-
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">💲 Precio Menudeo (Público) *</label>
-                        <div class="input-group">
-                            <span class="input-group-text">$</span>
-                            <input type="number" step="0.01" name="precio_menudeo" class="form-control" quired>
+    <div class="container pb-5">
+        
+        {% if messages %}
+            <div class="row justify-content-center mb-3">
+                <div class="col-md-8">
+                    {% for message in messages %}
+                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm border-0 rounded-3" role="alert">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">📦 Precio Mayoreo *</label>
-                        <div class="input-group">
-                            <span class="input-group-text">$</span>
-                            <input type="number" step="0.01" name="precio_mayoreo" class="form-control" required>
-                        </div>
-                    </div>
+                    {% endfor %}
                 </div>
+            </div>
+        {% endif %}
 
-                <div class="row align-items-end">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">📊 Stock Inicial (Exhibición)</label>
-                        <input type="number" name="stock_exhibicion" class="form-control" value="0">
+        <div class="row justify-content-center">
+            <div class="col-md-8">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white border-bottom-0 pt-4 pb-2 px-4">
+                        <h4 class="mb-0 fw-semibold text-dark">
+                            <i class="bi bi-stars text-primary me-2"></i>Registrar Nuevo Artículo
+                        </h4>
+                        <p class="text-muted small mt-1 mb-0">Llena los detalles a continuación para agregar un producto al catálogo.</p>
                     </div>
                     
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Icono Representativo</label>
-                        <select name="icono_representativo" class="form-select">
-                            <option value="">-- Seleccione un icono --</option>
-                            {% for icono in iconos %}
-                                <option value="{{ icono.id }}">{{ icono.nombre }}</option>
-                            {% endfor %}
-                        </select>
+                    <div class="card-body p-4">
+                        <form method="POST" action="{% url 'crear_producto' %}">
+                            {% csrf_token %}
+                            
+                            <div class="mb-4">
+                                <label class="form-label">Nombre del Producto <span class="text-danger">*</span></label>
+                                <input type="text" name="nombre" class="form-control bg-light" required placeholder="Ej: Carrito de Tacos Standard">
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label">Descripción</label>
+                                <textarea name="descripcion" class="form-control bg-light" rows="3" placeholder="Detalles de medidas, materiales, color, etc."></textarea>
+                            </div>
+
+                            <div class="row mb-4">
+                                <div class="col-md-6 mb-3 mb-md-0">
+                                    <label class="form-label">Precio Menudeo <span class="text-danger">*</span></label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-currency-dollar"></i></span>
+                                        <input type="number" step="0.01" name="precio_menudeo" class="form-control bg-light" required placeholder="0.00">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Precio Mayoreo</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-tags"></i></span>
+                                        <input type="number" step="0.01" name="precio_mayoreo" class="form-control bg-light" value="0" placeholder="0.00">
+                                    </div>
+                                    <div class="form-text small">Precio aplicable para compras por volumen.</div>
+                                </div>
+                            </div>
+
+                            <div class="row mb-4">
+                                <div class="col-md-6 mb-3 mb-md-0">
+                                    <label class="form-label">Stock en Exhibición</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-box2"></i></span>
+                                        <input type="number" name="stock_exhibicion" class="form-control bg-light" value="0">
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Icono Representativo (Opcional)</label>
+                                    <div class="input-group">
+                                        <span class="input-group-text"><i class="bi bi-image"></i></span>
+                                        <select name="icono_representativo" class="form-select bg-light">
+                                            <option value="">-- Sin icono --</option>
+                                            {% for icono in iconos %}
+                                                <option value="{{ icono.id }}">{{ icono.nombre }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <hr class="my-4 text-muted">
+
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <a href="{% url 'home' %}" class="btn btn-light border px-4 py-2 text-secondary fw-medium me-md-2">Cancelar</a>
+                                <button type="submit" class="btn btn-primary px-5 py-2 fw-medium shadow-sm d-flex align-items-center justify-content-center">
+                                    <i class="bi bi-floppy me-2"></i> Guardar Producto
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
-
-                <div class="d-grid gap-2 mt-4">
-                    <button type="submit" class="btn btn-success btn-lg">Guardar Producto</button>
-                    <a href="{% url 'home' %}" class="btn btn-secondary">Cancelar</a>
-                </div>
-            </form>
+            </div>
         </div>
     </div>
-</div>
-{% endblock %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

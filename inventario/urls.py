@@ -1,14 +1,23 @@
+# inventario/urls.py
 from django.urls import path
 from . import views
 
 urlpatterns = [
-    # Dashboard específico de inventario (si lo usas separado del home)
-    path('dashboard/', views.dashboard_inventario, name='dashboard_inventario'),
+    # --- NUEVAS RUTAS DE LOS MÓDULOS ---
+    path('ordenes/', views.lista_ordenes_view, name='lista_ordenes'),
+    path('llegadas/', views.llegadas_material_view, name='llegadas_material'),
+    path('catalogo/', views.catalogo_productos_view, name='catalogo_productos'),
     
-    # Rutas de productos
+    # --- PRODUCTOS ---
     path('producto/nuevo/', views.crear_producto, name='crear_producto'),
     path('producto/estado/<int:pk>/', views.actualizar_estado_producto, name='actualizar_estado'),
     path('producto/eliminar/<int:pk>/', views.eliminar_producto, name='eliminar_producto'),
-    path('producto/nuevo/', views.crear_producto, name='crear_producto'),
+    
+    # --- ÓRDENES ---
     path('orden/avanzar/<int:orden_id>/', views.avanzar_estatus_orden, name='avanzar_orden'),
+    path('orden/retroceder/<int:orden_id>/', views.retroceder_estatus_orden, name='retroceder_orden'),
+    path('orden/historial/', views.historial_ordenes, name='historial_ordenes'),
+
+    # --- MATERIALES / INVENTARIO ---
+    path('material/recibir/<int:pedido_id>/', views.recibir_pedido_material, name='recibir_pedido_material'),
 ]

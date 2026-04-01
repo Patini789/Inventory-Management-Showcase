@@ -1,27 +1,27 @@
+#inventario/models.py
 from django.db import models
 from django.contrib.auth.models import User # Usaremos el sistema de usuarios de Django
 
 """
-TODO Usar sqlite para debug
-TODO Crear tablas principales: 
+--- hecho ---
+TODO Usar sqlite para debug (hecho) 
+TODO Crear tablas principales:  (hecho)
 - Usuarios
 - Materiales
 - Productos
 - Equipos
 
-TODO asignar permisos y autentificacion:
+--- falta --- 
+TODO asignar permisos y autentificacion: (falta vendedoras)
 - Jefe: Permiso total
 - Vendedoras: Solo ventas y precios
 - Almacen: Solo inventario y status de pedido.
 
 TODO definir una lista de materiales, que el admin pueda agregar mas pero el de 
-inventario solo pueda escoger de esa lista
-TODO Relacionar la base de datos en cascada de esos materiales
+inventario solo pueda escoger de esa lista 
 
 NOTA: Nada se borra solo se desactiva la vista,
 no se admiten imagenes al servidor a menos que el cliente lo pida
-
---------------------------Esto esta vibecodeado, es testing -------------------------------------
 """
 class ModeloBase(models.Model):
     """
@@ -219,9 +219,21 @@ class Iconos(ModeloBase):
 class PedidoMaterial(ModeloBase):
     material = models.ForeignKey(Material, on_delete=models.CASCADE)
     cantidad = models.DecimalField(max_digits=10, decimal_places=2)
+    proveedor = models.CharField(max_length=150, blank=True, null=True, help_text="Nombre de la empresa o proveedor")
     fecha_esperada = models.DateField(help_text="¿Cuándo llega el material?")
     recibido = models.BooleanField(default=False)
     notas = models.CharField(max_length=255, blank=True)
+
+    def save(self, *args, **kwargs):
+        # LÓGICA DE ACTUALIZACIÓN AUTOMÁTICA DE STOCK
+        if self.pk: # Verificamos si el pedido ya existe en la base de datos
+            estado_anterior = PedidoMaterial.objects.get(pk=self.pk).recibido
+            # Si antes NO estaba recibido, y ahora SÍ lo está:
+            if not estado_anterior and self.recibido:
+                self.material.stock_actual += self.cantidad
+                self.material.save() # Guardamos el nuevo stock en el material
+                
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.cantidad} {self.material.nombre} - Llega el {self.fecha_esperada}"

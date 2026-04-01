@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Órdenes Activas - Sistema Taller</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .navbar-brand {
+            font-weight: 600;
+            letter-spacing: -0.5px;
+        }
+        .card {
+            border-radius: 16px;
+            border-width: 1px;
+            border-style: solid;
+        }
+        /* Ajuste sutil para la lista de productos */
+        .producto-item {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 0.5rem 0.75rem;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-4 py-3">
+        <div class="container">
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-tools text-primary me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            </span>
+            <a href="{% url 'home' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Menú
+            </a>
+        </div>
+    </nav>
+
+    <div class="container pb-5">
+        
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm border-0 rounded-3" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="d-flex align-items-center mb-4 mt-2">
+            <div class="bg-warning-subtle text-warning-emphasis p-3 rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                <i class="bi bi-cone-striped fs-4"></i>
+            </div>
+            <div>
+                <h3 class="mb-0 fw-bold text-dark">Órdenes en Producción</h3>
+                <p class="text-muted small mb-0">Control de trabajos pendientes en el taller.</p>
+            </div>
+        </div>
+        
+        <div class="row g-4">
+            {% for orden in ordenes_activas %}
+            <div class="col-md-6 col-lg-4">
+                <div class="card shadow-sm h-100 bg-white {% if orden.estatus == 'PENDIENTE' %}border-danger-subtle{% else %}border-warning-subtle{% endif %}">
+                    
+                    <div class="card-body p-4 d-flex flex-column">
+                        
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <span class="text-muted small fw-semibold text-uppercase tracking-wide">Folio</span>
+                                <h4 class="fw-bold mb-0 text-dark">#{{ orden.id }}</h4>
+                            </div>
+                            <span class="badge rounded-pill px-3 py-2 fw-medium border
+                                {% if orden.estatus == 'PENDIENTE' %} bg-danger-subtle text-danger border-danger-subtle
+                                {% else %} bg-warning-subtle text-warning-emphasis border-warning-subtle {% endif %}">
+                                <i class="bi {% if orden.estatus == 'PENDIENTE' %}bi-exclamation-circle{% else %}bi-gear{% endif %} me-1"></i>
+                                {{ orden.get_estatus_display }}
+                            </span>
+                        </div>
+
+                        <div class="d-flex flex-column gap-2 mb-3 text-dark small">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-person text-secondary me-2 fs-6"></i>
+                                <span class="fw-medium text-truncate">{{ orden.cliente }}</span>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-calendar-event text-secondary me-2 fs-6"></i>
+                                <span>{{ orden.fecha_venta|date:"d M Y" }}</span>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-people text-secondary me-2 fs-6"></i>
+                                <span>{{ orden.equipo_responsable.nombre|default:"<em class='text-muted'>Sin asignar</em>" }}</span>
+                            </div>
+                        </div>
+
+                        <hr class="text-muted opacity-25 my-2">
+
+                        <div class="mt-2 mb-4 flex-grow-1">
+                            <h6 class="text-secondary fw-semibold small text-uppercase mb-2">A fabricar:</h6>
+                            <div class="d-flex flex-column">
+                                {% for detalle in orden.detalles.all %}
+                                    <div class="producto-item d-flex justify-content-between align-items-center border">
+                                        <span class="fw-medium text-dark"><span class="text-primary me-1">{{ detalle.cantidad }}x</span> {{ detalle.producto.nombre }}</span>
+                                    </div>
+                                {% empty %}
+                                    <div class="producto-item text-muted border text-center font-monospace small">
+                                        Sin productos registrados
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2 mt-auto">
+                            {% if orden.estatus != 'PENDIENTE' %}
+                            <form action="{% url 'retroceder_orden' orden.id %}" method="POST" class="m-0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-light border text-danger h-100 px-3 rounded-3" title="Deshacer estatus y regresar a fase anterior">
+                                    <i class="bi bi-arrow-counterclockwise fs-5"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                            
+                            <form action="{% url 'avanzar_orden' orden.id %}" method="POST" class="m-0 flex-grow-1">
+                                {% csrf_token %}
+                                {% if orden.estatus == 'PENDIENTE' %}
+                                    <button type="submit" class="btn btn-warning w-100 rounded-3 fw-medium d-flex align-items-center justify-content-center shadow-sm">
+                                        <i class="bi bi-play-fill fs-5 me-1"></i> Iniciar Producción
+                                    </button>
+                                {% elif orden.estatus == 'PRODUCCION' %}
+                                    <button type="submit" class="btn btn-success w-100 rounded-3 fw-medium d-flex align-items-center justify-content-center shadow-sm">
+                                        <i class="bi bi-check-lg fs-5 me-1"></i> Terminar
+                                    </button>
+                                {% elif orden.estatus == 'TERMINADO' %}
+                                    <button type="submit" class="btn btn-primary w-100 rounded-3 fw-medium d-flex align-items-center justify-content-center shadow-sm">
+                                        <i class="bi bi-truck fs-5 me-2"></i> Entregar a Cliente
+                                    </button>
+                                {% endif %}
+                            </form>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12 mt-2">
+                <div class="card bg-success-subtle border border-success-subtle text-success-emphasis shadow-sm text-center py-5">
+                    <div class="card-body">
+                        <i class="bi bi-emoji-sunglasses fs-1 mb-3 text-success"></i>
+                        <h4 class="fw-bold mb-2">¡El taller está al día!</h4>
+                        <p class="mb-0 opacity-75">No hay carros pendientes de fabricación en este momento.</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
