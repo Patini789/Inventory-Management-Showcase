@@ -18,7 +18,7 @@ class HomeView(LoginRequiredMixin, View):
     
         # 1. Hacemos la consulta de los carritos que hay que fabricar
         ordenes_activas = Orden.objects.exclude(
-            estatus__in=['TERMINADO', 'ENTREGADO', 'CANCELADO']
+            estatus__in=['ENTREGADO', 'CANCELADO']
         ).filter(activo=True).order_by('fecha_venta')
 
         # 2. Consultamos las próximas entregas (se usará para Jefe e Inventario)

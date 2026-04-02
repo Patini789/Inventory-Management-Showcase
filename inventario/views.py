@@ -40,8 +40,7 @@ def crear_producto(request):
                 descripcion=descripcion,
                 precio_menudeo=precio_menudeo,
                 precio_mayoreo=precio_mayoreo,
-                stock_exhibicion=stock,
-                estado='terminado'
+                stock_exhibicion=stock
             )
             
             if icono_id:
@@ -49,11 +48,10 @@ def crear_producto(request):
                 
             nuevo_prod.save()
             messages.success(request, f'Producto "{nombre}" creado exitosamente.')
-            return redirect('catalogo_productos') # Asumiendo que en urls.py tu dashboard se llama 'home'
+            return redirect('catalogo_productos') 
         else:
             messages.error(request, 'El nombre y el precio de menudeo son obligatorios.')
 
-    # Si NO es un POST (es decir, solo entró a ver la página)
     iconos = Iconos.objects.filter(activo=True)
     return render(request, 'crear_producto.html', {'iconos': iconos})
 
@@ -219,7 +217,7 @@ def avanzar_estatus_orden(request, orden_id):
             
         orden.save()
         
-    return redirect('lista_ordenes') # Los devolvemos al dashboard
+    return redirect('lista_ordenes')
 
 @user_passes_test(es_almacen)
 def retroceder_estatus_orden(request, orden_id):
@@ -259,9 +257,8 @@ def recibir_pedido_material(request, pedido_id):
 
 @user_passes_test(es_almacen)
 def historial_ordenes(request):
-    # Base: solo lo que ya no está en el taller "activo"
     ordenes = Orden.objects.filter(
-        estatus__in=['TERMINADO', 'ENTREGADO', 'CANCELADO'],
+        estatus__in=['ENTREGADO', 'CANCELADO'],
         activo=True
     ).order_by('-fecha_venta')
     
@@ -287,17 +284,16 @@ def historial_ordenes(request):
 
     context = {
         'ordenes': ordenes,
-        # Pasamos las opciones de estatus para el select del HTML
-        'opciones_estatus': ['TERMINADO', 'ENTREGADO', 'CANCELADO']
+        'opciones_estatus': ['ENTREGADO', 'CANCELADO']
     }
     return render(request, 'historial_ordenes.html', context)
 
-# --- NUEVAS VISTAS PARA LOS MÓDULOS SEPARADOS ---
+# --- MÓDULOS SEPARADOS ---
 
 @user_passes_test(es_almacen)
 def lista_ordenes_view(request):
     ordenes_activas = Orden.objects.exclude(
-        estatus__in=['TERMINADO', 'ENTREGADO', 'CANCELADO']
+        estatus__in=['ENTREGADO', 'CANCELADO']
     ).filter(activo=True).order_by('fecha_venta')
     
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
@@ -320,22 +316,6 @@ def catalogo_productos_view(request):
     productos = Producto.objects.filter(activo=True)
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
     return render(request, 'catalogo.html', {'productos': productos, 'rol': rol_actual})
-
-# --- IMPORTANTE: ACTUALIZA TUS REDIRECTS ---
-# En tu función avanzar_estatus_orden y retroceder_estatus_orden:
-# Cambia: return redirect('home')
-# Por:    return redirect('lista_ordenes')
-
-# En tu función recibir_pedido_material:
-# Cambia: return redirect('home')
-# Por:    return redirect('llegadas_material')
-
-# En tu función eliminar_producto y crear_producto:
-# Cambia: return redirect('home')
-# Por:    return redirect('catalogo_productos')
-
-
-
 
 #Cambios 01/04/2026:
 # historial de pedidos:

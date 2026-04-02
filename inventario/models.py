@@ -141,10 +141,9 @@ class Receta(ModeloBase):
 # --- 5. ORDENES (La Venta / "Header") ---
 class Orden(ModeloBase):
     ESTATUS_CHOICES = [
-        # TODO esto se va a cambiar
-        ('PENDIENTE', 'Pendiente de Pago'), # cambiar a Ensamble
-        ('PRODUCCION', 'En Producción'), # cambiar a Empacado
-        ('TERMINADO', 'Terminado'), # cambiar En almacén
+        ('PENDIENTE', 'Ensamble'),
+        ('PRODUCCION', 'Empacado'),
+        ('TERMINADO', 'En Almacén'),
         ('ENTREGADO', 'Entregado'),
         ('CANCELADO', 'Cancelado'),
     ]

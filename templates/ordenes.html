@@ -72,8 +72,8 @@
         <div class="row g-4">
             {% for orden in ordenes_activas %}
             <div class="col-md-6 col-lg-4">
-                <div class="card shadow-sm h-100 bg-white {% if orden.estatus == 'PENDIENTE' %}border-danger-subtle{% else %}border-warning-subtle{% endif %}">
-                    
+               <div class="card shadow-sm h-100 bg-white {% if orden.estatus == 'PENDIENTE' %}border-danger-subtle {% elif orden.estatus == 'PRODUCCION' %}border-warning-subtle {% else %}border-info-subtle{% endif %}">
+
                     <div class="card-body p-4 d-flex flex-column">
                         
                         <div class="d-flex justify-content-between align-items-start mb-3">
@@ -83,8 +83,13 @@
                             </div>
                             <span class="badge rounded-pill px-3 py-2 fw-medium border
                                 {% if orden.estatus == 'PENDIENTE' %} bg-danger-subtle text-danger border-danger-subtle
-                                {% else %} bg-warning-subtle text-warning-emphasis border-warning-subtle {% endif %}">
-                                <i class="bi {% if orden.estatus == 'PENDIENTE' %}bi-exclamation-circle{% else %}bi-gear{% endif %} me-1"></i>
+                                {% elif orden.estatus == 'PRODUCCION' %} bg-warning-subtle text-warning-emphasis border-warning-subtle 
+                                {% else %} bg-info-subtle text-info-emphasis border-info-subtle {% endif %}">
+                                
+                                <i class="bi 
+                                    {% if orden.estatus == 'PENDIENTE' %}bi-exclamation-circle
+                                    {% elif orden.estatus == 'PRODUCCION' %}bi-gear
+                                    {% else %}bi-building{% endif %} me-1"></i>
                                 {{ orden.get_estatus_display }}
                             </span>
                         </div>
@@ -144,11 +149,11 @@
                                 {% csrf_token %}
                                 {% if orden.estatus == 'PENDIENTE' %}
                                     <button type="submit" class="btn btn-warning w-100 rounded-3 fw-medium d-flex align-items-center justify-content-center shadow-sm">
-                                        <i class="bi bi-play-fill fs-5 me-1"></i> Iniciar Producción
+                                        <i class="bi bi-box-seam fs-5 me-1"></i> Pasar a Empacado
                                     </button>
                                 {% elif orden.estatus == 'PRODUCCION' %}
                                     <button type="submit" class="btn btn-success w-100 rounded-3 fw-medium d-flex align-items-center justify-content-center shadow-sm">
-                                        <i class="bi bi-check-lg fs-5 me-1"></i> Terminar
+                                        <i class="bi bi-building fs-5 me-1"></i> Mandar a Almacén
                                     </button>
                                 {% elif orden.estatus == 'TERMINADO' %}
                                     <button type="submit" class="btn btn-primary w-100 rounded-3 fw-medium d-flex align-items-center justify-content-center shadow-sm">
