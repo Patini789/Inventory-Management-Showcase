@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container pb-5">
+    <div class="d-flex align-items-center mb-4 mt-2">
+        <div class="bg-dark text-white p-3 rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+            <i class="bi bi-clock-history fs-4"></i>
+        </div>
+        <div>
+            <h3 class="mb-0 fw-bold text-dark">Historial de Compras</h3>
+            <p class="text-muted small mb-0">Registro histórico de materiales ingresados a bodega.</p>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0 table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light">
+                    <tr>
+                        <th class="ps-4">Folio</th>
+                        <th>Material</th>
+                        <th>Cantidad</th>
+                        <th>Proveedor</th>
+                        <th>Fecha de Ingreso</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in pedidos %}
+                    <tr>
+                        <td class="ps-4">
+                            <span class="badge bg-dark rounded-pill">#{{ p.id }}</span>
+                        </td>
+                        <td><div class="fw-semibold">{{ p.material.nombre }}</div></td>
+                        <td>{{ p.cantidad }} <small class="text-muted">{{ p.material.get_unidad_medida_display }}</small></td>
+                        <td>{{ p.proveedor|default:"Sin registro" }}</td>
+                        <td class="text-secondary small">
+                            <i class="bi bi-calendar-check me-1"></i>{{ p.fecha_modificacion|date:"d M Y" }}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-5 text-muted">No hay registros de compras terminadas.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

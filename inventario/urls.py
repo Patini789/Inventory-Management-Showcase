@@ -20,4 +20,8 @@ urlpatterns = [
 
     # --- MATERIALES / INVENTARIO ---
     path('material/recibir/<int:pedido_id>/', views.recibir_pedido_material, name='recibir_pedido_material'),
+
+    # --- MATERIALES / PEDIDOS A PROVEDORES ---
+    path('material/historial/', views.historial_pedidos_material, name='historial_pedidos_material'),
+    path('material/pedir/', views.solicitar_material, name='solicitar_material'),
 ]

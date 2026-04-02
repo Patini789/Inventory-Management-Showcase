@@ -215,3 +215,60 @@ def catalogo_productos_view(request):
 # En tu función eliminar_producto y crear_producto:
 # Cambia: return redirect('home')
 # Por:    return redirect('catalogo_productos')
+
+
+
+
+#Cambios 01/04/2026:
+# historial de pedidos:
+@user_passes_test(es_almacen)
+def solicitar_material(request):
+    """
+    Formulario para que Jefe o Almacen registren un pedido a un proveedor.
+    """
+    if request.method == 'POST':
+        material_id = request.POST.get('material')
+        cantidad = request.POST.get('cantidad')
+        proveedor = request.POST.get('proveedor')
+        fecha = request.POST.get('fecha_esperada')
+        notas = request.POST.get('notas', '')
+
+        # Validación básica de campos obligatorios
+        if material_id and cantidad and fecha:
+            PedidoMaterial.objects.create(
+                material_id=material_id,
+                cantidad=cantidad,
+                proveedor=proveedor,
+                fecha_esperada=fecha,
+                notas=notas
+            )
+            messages.success(request, f"Se ha registrado el pedido de material correctamente.")
+            return redirect('llegadas_material') # Redirige a la vista de llegadas pendientes
+        else:
+            messages.error(request, "Por favor, rellena los campos obligatorios (Material, Cantidad y Fecha).")
+
+    # Si es GET, cargamos los materiales activos para el select del formulario
+    materiales = Material.objects.filter(activo=True)
+    return render(request, 'solicitar_material.html', {'materiales': materiales})
+
+
+@user_passes_test(es_almacen)
+def historial_pedidos_material(request):
+    """
+    Muestra el historial de materiales que ya fueron recibidos en bodega.
+    """
+    # Filtramos solo los pedidos que ya fueron marcados como 'recibido' 
+    pedidos = PedidoMaterial.objects.filter(
+        recibido=True, 
+        activo=True
+    ).order_by('-fecha_modificacion') # Los más recientes primero
+    
+    # Filtros opcionales por proveedor desde la URL
+    proveedor_query = request.GET.get('proveedor')
+    if proveedor_query:
+        pedidos = pedidos.filter(proveedor__icontains=proveedor_query)
+        
+    return render(request, 'historial_pedidos_material.html', {
+        'pedidos': pedidos,
+        'rol': 'Jefe' if es_jefe(request.user) else 'Almacen'
+    })

@@ -235,5 +235,5 @@ class PedidoMaterial(ModeloBase):
                 
         super().save(*args, **kwargs)
 
-    def __str__(self):
-        return f"{self.cantidad} {self.material.nombre} - Llega el {self.fecha_esperada}"
+    def __str__(self):#agregue         folio #{self.id} |         01/04/2026
+        return f"Folio #{self.id} | {self.cantidad} {self.material.nombre} - Llega el {self.fecha_esperada}"
