@@ -142,6 +142,26 @@
                             </td>
                             <td>
                                 <div class="fw-medium text-dark">{{ orden.cliente }}</div>
+
+                                    {% if orden.notas %}
+                                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-info mt-1" data-bs-toggle="modal" data-bs-target="#modalHistOrden{{ orden.id }}">
+                                            <i class="bi bi-card-text"></i> Ver notas
+                                        </button>
+
+                                        <div class="modal fade" id="modalHistOrden{{ orden.id }}" tabindex="-1" aria-hidden="true">
+                                            <div class="modal-dialog modal-dialog-centered">
+                                                <div class="modal-content">
+                                                    <div class="modal-header bg-light">
+                                                        <h5 class="modal-title fw-bold">Notas del Pedido #{{ orden.id }}</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                    </div>
+                                                    <div class="modal-body text-wrap text-break">
+                                                        {{ orden.notas|linebreaks }}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
                                 
                                 {% if rol == 'Jefe' %}
                                 <div class="text-muted small mt-1" style="font-size: 0.75rem;">

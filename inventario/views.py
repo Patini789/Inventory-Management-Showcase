@@ -4,6 +4,7 @@ from inventario.models import Material, Orden, Producto, Iconos, PedidoMaterial,
 from django.db.models import F
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
+from django.utils import timezone
 
 """
 TODO se necesita que todo lo que se pida lleve el nombre del usuario que lo hizo, para tener un mejor control de quién hizo qué. 
@@ -78,6 +79,27 @@ def agregar_material(request):
             return redirect('inventario_print')
 
     return render(request, 'agregar_material.html', {'unidades': Material.UNIDAD_CHOICES})
+
+# ==========================================
+# AJUSTAR INVENTARIO FÍSICO (Solo Jefe)
+# ==========================================
+@user_passes_test(es_jefe)
+def actualizar_stock_material(request, material_id):
+    if request.method == 'POST':
+        material = get_object_or_404(Material, id=material_id)
+        nuevo_stock = request.POST.get('nuevo_stock')
+
+        if nuevo_stock is not None:
+            try:
+                # Guardamos el nuevo stock y actualizamos la auditoría
+                material.stock_actual = float(nuevo_stock)
+                material.modificado_por = request.user
+                material.save()
+                messages.success(request, f'El stock de "{material.nombre}" fue ajustado a {nuevo_stock} {material.unidad_medida}.')
+            except ValueError:
+                messages.error(request, 'El valor ingresado no es válido.')
+
+    return redirect('inventario_print')
 
 @user_passes_test(es_jefe)
 def cancelar_orden(request, orden_id):
@@ -254,10 +276,20 @@ def recibir_pedido_material(request, pedido_id):
         pedido = get_object_or_404(PedidoMaterial, id=pedido_id)
         
         if not pedido.recibido:
+            # Capturamos las notas de recepción del formulario
+            notas_recepcion = request.POST.get('notas_recepcion', '').strip()
+            
+            if notas_recepcion:
+                # Formateamos la nota para que se vea quién y cuándo la puso
+                fecha_hoy = timezone.now().strftime("%d/%m/%Y")
+                cabecera = f"\n--- NOTA DE RECEPCIÓN ({fecha_hoy} por {request.user.username}) ---\n"
+                pedido.notas = (pedido.notas or "") + cabecera + notas_recepcion
+
             pedido.recibido = True
-            pedido.modificado_por = request.user
-            pedido.save()
-            messages.success(request, f'Se recibieron {pedido.cantidad} de {pedido.material.nombre}. Stock actualizado.')
+            pedido.modificado_por = request.user # Guardamos quién lo recibió
+            pedido.save() # Esto dispara la suma de stock automática en el modelo
+            
+            messages.success(request, f'Se recibió el material del Folio #{pedido.id}. Stock actualizado.')
         else:
             messages.info(request, 'Este pedido ya había sido recibido.')
             

@@ -70,7 +70,7 @@ class Material(ModeloBase):
         for receta in self.receta_set.filter(activo=True):
             # Sumamos cuántos de ESE producto se han pedido en órdenes activas
             pedidos = receta.producto.detalleorden_set.filter(
-                orden__estatus__in=['PENDIENTE', 'PRODUCCION'], # Estatus de tu TODO a cambiar después
+                orden__estatus__in=['PENDIENTE', 'PRODUCCION'],
                 orden__activo=True,
                 activo=True
             ).aggregate(total_pedido=Sum('cantidad'))
@@ -161,6 +161,8 @@ class Orden(ModeloBase):
     fecha_venta = models.DateTimeField(auto_now_add=True)
     tipo_venta = models.CharField(max_length=10, choices=TIPO_PRECIO, default='MENUDEO')
     estatus = models.CharField(max_length=20, choices=ESTATUS_CHOICES, default='PENDIENTE')
+    
+    notas = models.TextField(blank=True, null=True, help_text="Instrucciones especiales, color, o detalles del cliente")
     
     # Asignación de equipo responsable de esta orden
     equipo_responsable = models.ForeignKey(Equipo, on_delete=models.SET_NULL, null=True, blank=True)

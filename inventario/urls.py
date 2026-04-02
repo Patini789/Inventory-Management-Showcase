@@ -30,4 +30,5 @@ urlpatterns = [
     path('inventario/print/', views.inventario_print, name='inventario_print'), 
     path('producto/receta/quitar/<int:receta_id>/', views.eliminar_ingrediente, name='eliminar_ingrediente'),
     path('material/alertas/', views.alertas_material_view, name='alertas_material'),
+    path('material/stock/ajustar/<int:material_id>/', views.actualizar_stock_material, name='actualizar_stock_material'),
 ]
