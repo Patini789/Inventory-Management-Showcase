@@ -13,52 +13,113 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
 
     <style>
+        :root {
+            --bg-body: #f0f2f5;
+            --bg-card: #ffffff;
+            --bg-navbar: #ffffff;
+            --text-main: #1a1a1a;
+            --text-muted: #4b5563;
+            --border-card: #d1d5db;
+            --nav-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        [data-bs-theme="dark"] {
+            --bg-body: #121212;
+            --bg-card: #1e1e1e;
+            --bg-navbar: #1e1e1e;
+            --text-main: #f8f9fa;
+            --text-muted: #b0b0b0;
+            --border-card: #333333;
+            --nav-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            --card-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
+        }
+
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #f8f9fa;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            transition: all 0.3s ease;
         }
-        .navbar-brand {
-            font-weight: 600;
-            letter-spacing: -0.5px;
+
+        .navbar {
+            background-color: var(--bg-navbar) !important;
+            border-bottom: 1px solid var(--border-card);
+            box-shadow: var(--nav-shadow);
         }
+
         .card {
-            border: none;
-            border-radius: 16px;
-            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: 12px;
+            height: 100%;
+            box-shadow: var(--card-shadow);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
-        /* Efecto al pasar el cursor sobre las tarjetas */
+
         .hover-lift:hover {
             transform: translateY(-5px);
-            box-shadow: 0 .5rem 1rem rgba(0,0,0,.08)!important;
+            box-shadow: 0 15px 20px -5px rgba(0, 0, 0, 0.1);
+            border-color: #3b82f6;
         }
-        /* Caja para los iconos grandes */
+
         .icon-box-lg {
-            width: 70px;
-            height: 70px;
+            width: 48px;
+            height: 48px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border-radius: 20px;
-            font-size: 2rem;
-            margin-bottom: 1.25rem;
+            border-radius: 10px;
+            font-size: 1.4rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card-body h5 {
+            font-size: 0.95rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+
+        .card-body p {
+            font-size: 0.8rem;
+            margin-bottom: 1rem;
+            color: var(--text-muted);
+        }
+
+        .theme-toggle-btn {
+            background: var(--bg-body);
+            border: 1px solid var(--border-card);
+            color: var(--text-main);
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
         }
     </style>
 </head>
-<body>
+<body data-bs-theme="light">
 
-    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-5 py-3">
+    <nav class="navbar navbar-expand-lg mb-4 py-2">
         <div class="container">
-            <span class="navbar-brand text-dark">
-                <i class="bi bi-grid-1x2-fill text-primary me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            <span class="navbar-brand d-flex align-items-center">
+                <i class="bi bi-grid-1x2-fill text-primary me-2"></i>
+                <span class="fs-6 fw-bold">Sistema Taller <span class="text-muted fw-normal ms-1 small">| {{ rol }}</span></span>
             </span>
+            
             <div class="d-flex align-items-center gap-3">
+                <button class="theme-toggle-btn shadow-sm" id="themeToggle">
+                    <i class="bi bi-sun-fill" id="themeIcon"></i>
+                </button>
                 <div class="text-secondary small d-none d-sm-block">
-                    <i class="bi bi-person-circle me-1"></i> Bienvenido, <strong class="text-dark">{{ user.username }}</strong>
+                    <i class="bi bi-person-circle me-1"></i> Bienvenido, <strong>{{ user.username }}</strong>
                 </div>
                 <form action="{% url 'logout' %}" method="post" class="m-0">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-light text-danger border-0 rounded-pill px-3 py-1 text-sm fw-medium d-flex align-items-center bg-danger-subtle hover-lift">
-                        <i class="bi bi-box-arrow-right me-2"></i> Salir
+                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                        <i class="bi bi-box-arrow-right me-1"></i> Salir
                     </button>
                 </form>
             </div>
@@ -67,203 +128,177 @@
 
     <div class="container pb-5">
         
-        {% if messages %}
-            <div class="row justify-content-center mb-4">
-                <div class="col-md-10">
-                    {% for message in messages %}
-                        <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm border-0 rounded-3" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
-        {% endif %}
-
-        <div class="row mb-5 text-center">
+        <div class="row mb-4 text-center">
             <div class="col-12">
-                <h2 class="fw-bold text-dark">Panel de Control</h2>
-                <p class="text-muted">Selecciona el módulo al que deseas acceder hoy</p>
+                <h3 class="fw-bold">Panel de Control</h3>
+                <p class="text-muted small">Selecciona el módulo al que deseas acceder hoy</p>
             </div>
         </div>
 
         {% if rol == 'Jefe' or rol == 'Almacen' %}
-
-
-            <div class="row g-4 justify-content-center">
-                
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative border border-primary-subtle">
+            <div class="row g-3 justify-content-center mb-3">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center">
                         <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-primary-subtle text-primary shadow-sm">
+                            <div class="icon-box-lg bg-primary bg-opacity-10 text-primary">
                                 <i class="bi bi-cart-plus"></i>
                             </div>
-                            <h5 class="fw-semibold text-dark">Pedir Material</h5>
-                            <p class="text-muted small mb-4">Generar una nueva orden de compra para proveedores.</p>
-                            <a href="{% url 'solicitar_material' %}" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">
-                                + Nueva Solicitud
-                            </a>
+                            <h5>Pedir Material</h5>
+                            <p>Órdenes de compra.</p>
+                            <a href="{% url 'solicitar_material' %}" class="btn btn-primary btn-sm w-100 mt-auto stretched-link">+ Nueva Solicitud</a>
                         </div>
                     </div>
                 </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center">
                         <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-dark text-white">
+                            <div class="icon-box-lg bg-secondary bg-opacity-10 text-secondary">
                                 <i class="bi bi-file-earmark-medical"></i>
                             </div>
-                            <h5 class="fw-semibold text-dark">Historial de Compras</h5>
-                            <p class="text-muted small mb-4">Consultar folios de materiales recibidos anteriormente.</p>
-                            <a href="{% url 'historial_pedidos_material' %}" class="btn btn-light text-dark w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Folios</a>
+                            <h5>Historial Compras</h5>
+                            <p>Folios de material.</p>
+                            <a href="{% url 'historial_pedidos_material' %}" class="btn btn-outline-secondary btn-sm w-100 mt-auto stretched-link">Ver Folios</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-info bg-opacity-10 text-info">
+                                <i class="bi bi-box-seam"></i>
+                            </div>
+                            <h5>Llegadas Material</h5>
+                            <p>Recepción en bodega.</p>
+                            <a href="{% url 'llegadas_material' %}" class="btn btn-outline-secondary btn-sm w-100 mt-auto stretched-link">Ver Bodega</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-success bg-opacity-10 text-success">
+                                <i class="bi bi-clipboard2-data"></i>
+                            </div>
+                            <h5>Inventario General</h5>
+                            <p>Existencias y alertas.</p>
+                            <a href="{% url 'inventario_print' %}" class="btn btn-outline-secondary btn-sm w-100 mt-auto stretched-link">Ver Inventario</a>
                         </div>
                     </div>
                 </div>
             </div>
 
-
-
-            <div class="row g-4 justify-content-center">
-                
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+            <div class="row g-3 justify-content-center mb-3">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center">
                         <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-warning-subtle text-warning-emphasis">
+                            <div class="icon-box-lg bg-warning bg-opacity-10 text-warning">
                                 <i class="bi bi-tools"></i>
                             </div>
-                            <h5 class="fw-semibold text-dark">Órdenes Activas</h5>
-                            <p class="text-muted small mb-4">Ver órdenes pendientes y controlar el estado de la producción.</p>
-                            <a href="{% url 'lista_ordenes' %}" class="btn btn-light text-warning-emphasis w-100 mt-auto fw-medium stretched-link border-0 bg-light">Entrar al Taller</a>
+                            <h5>Órdenes Activas</h5>
+                            <p>Estado de producción.</p>
+                            <a href="{% url 'lista_ordenes' %}" class="btn btn-outline-secondary btn-sm w-100 mt-auto stretched-link">Entrar al Taller</a>
                         </div>
                     </div>
                 </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center">
                         <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-info-subtle text-info-emphasis">
-                                <i class="bi bi-box-seam"></i>
-                            </div>
-                            <h5 class="fw-semibold text-dark">Llegadas de Material</h5>
-                            <p class="text-muted small mb-4">Gestionar la recepción de insumos de proveedores.</p>
-                            <a href="{% url 'llegadas_material' %}" class="btn btn-light text-info-emphasis w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Bodega</a>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
-                        <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-success-subtle text-success">
-                                <i class="bi bi-clipboard2-data"></i>
-                            </div>
-                            <h5 class="fw-semibold text-dark">Inventario General</h5>
-                            <p class="text-muted small mb-4">Ver todos los materiales, alertas de stock e imprimir reporte.</p>
-                            <a href="{% url 'inventario_print' %}" class="btn btn-light text-success w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Inventario</a>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
-                        <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-secondary-subtle text-secondary">
+                            <div class="icon-box-lg bg-dark bg-opacity-10 text-dark-emphasis">
                                 <i class="bi bi-journal-text"></i>
                             </div>
-                            <h5 class="fw-semibold text-dark">Catálogo de Productos</h5>
-                            <p class="text-muted small mb-4">Ver inventario, precios y existencias disponibles.</p>
-                            <a href="{% url 'catalogo_productos' %}" class="btn btn-light text-secondary w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Catálogo</a>
+                            <h5>Catálogo Productos</h5>
+                            <p>Precios y stock.</p>
+                            <a href="{% url 'catalogo_productos' %}" class="btn btn-outline-secondary btn-sm w-100 mt-auto stretched-link">Ver Catálogo</a>
                         </div>
                     </div>
                 </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center">
                         <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-dark text-white">
+                            <div class="icon-box-lg bg-danger bg-opacity-10 text-danger">
                                 <i class="bi bi-clock-history"></i>
                             </div>
-                            <h5 class="fw-semibold text-dark">Historial de Órdenes</h5>
-                            <p class="text-muted small mb-4">Consultar el registro de trabajos entregados o cancelados.</p>
-                            <a href="{% url 'historial_ordenes' %}" class="btn btn-light text-dark w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Historial</a>
+                            <h5>Historial Órdenes</h5>
+                            <p>Trabajos terminados.</p>
+                            <a href="{% url 'historial_ordenes' %}" class="btn btn-outline-secondary btn-sm w-100 mt-auto stretched-link">Ver Historial</a>
                         </div>
                     </div>
                 </div>
+            </div>
 
-                {% if rol == 'Jefe' %}
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative border border-primary-subtle bg-primary-subtle">
+            {% if rol == 'Jefe' %}
+            <div class="row g-3 justify-content-center">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center border-primary border-opacity-25 bg-primary bg-opacity-10">
                         <div class="card-body d-flex flex-column align-items-center p-0">
                             <div class="icon-box-lg bg-white text-primary shadow-sm">
                                 <i class="bi bi-stars"></i>
                             </div>
-                            <h5 class="fw-semibold text-primary-emphasis">Nuevo Producto</h5>
-                            <p class="text-primary-emphasis opacity-75 small mb-4">Crear artículos y armar nuevas recetas para el sistema.</p>
-                            <a href="{% url 'crear_producto' %}" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">+ Crear Producto</a>
+                            <h5 class="text-primary">Nuevo Producto</h5>
+                            <p>Artículos y recetas.</p>
+                            <a href="{% url 'crear_producto' %}" class="btn btn-primary btn-sm w-100 mt-auto stretched-link">+ Crear</a>
                         </div>
                     </div>
                 </div>
-                {% endif %}
-
-                {% if rol == 'Jefe' %}
-                <div class="col-md-6 col-lg-4">
-                    </div>
-
-                <div class="col-md-6 col-lg-4">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative border border-primary-subtle bg-primary-subtle">
+                <div class="col-12 col-sm-6 col-lg-3">
+                    <div class="card p-3 hover-lift text-center border-primary border-opacity-25 bg-primary bg-opacity-10">
                         <div class="card-body d-flex flex-column align-items-center p-0">
                             <div class="icon-box-lg bg-white text-primary shadow-sm">
                                 <i class="bi bi-box-fill"></i>
                             </div>
-                            <h5 class="fw-semibold text-primary-emphasis">Nuevo Material</h5>
-                            <p class="text-primary-emphasis opacity-75 small mb-4">Dar de alta nuevos insumos y materias primas en la base de datos.</p>
-                            <a href="{% url 'agregar_material' %}" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">+ Crear Material</a>
+                            <h5 class="text-primary">Nuevo Material</h5>
+                            <p>Nuevos insumos.</p>
+                            <a href="{% url 'agregar_material' %}" class="btn btn-primary btn-sm w-100 mt-auto stretched-link">+ Crear</a>
                         </div>
                     </div>
                 </div>
-                {% endif %}
-
             </div>
-        {% endif %} 
-        
+            {% endif %}
+        {% endif %}
+
         {% if rol == 'Vendedoras' %}
-            <div class="row g-4 justify-content-center">
-                
-                <div class="col-md-6 col-lg-5">
-                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative border border-primary-subtle bg-primary-subtle">
-                        <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-white text-primary shadow-sm">
-                                <i class="bi bi-receipt"></i>
-                            </div>
-                            <h5 class="fw-semibold text-primary-emphasis">Nueva Venta</h5>
-                            <p class="text-primary-emphasis opacity-75 mb-4">Registra un nuevo pedido para enviar a producción al taller.</p>
-                            <a href="#" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">
-                                <i class="bi bi-plus-lg me-1"></i> Crear Orden
-                            </a>
+        <div class="row g-4 justify-content-center">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card p-4 hover-lift text-center border-primary border-opacity-25 bg-primary bg-opacity-10">
+                    <div class="card-body d-flex flex-column align-items-center p-0">
+                        <div class="icon-box-lg bg-white text-primary shadow-sm">
+                            <i class="bi bi-receipt"></i>
                         </div>
+                        <h5 class="text-primary">Nueva Venta</h5>
+                        <p>Registra pedido para taller.</p>
+                        <a href="#" class="btn btn-primary btn-sm w-100 mt-auto stretched-link">Crear Orden</a>
                     </div>
                 </div>
-
-                <div class="col-md-6 col-lg-5">
-                    <div class="card shadow-sm h-100 text-center p-4 position-relative">
-                        <div class="card-body d-flex flex-column align-items-center p-0">
-                            <div class="icon-box-lg bg-success-subtle text-success">
-                                <i class="bi bi-cash-coin"></i>
-                            </div>
-                            <h5 class="fw-semibold text-dark">Mis Comisiones</h5>
-                            <p class="text-muted small mb-3">Total acumulado por ventas en el mes actual.</p>
-                            <div class="mt-auto w-100 bg-light rounded-3 py-3 border">
-                                <h2 class="text-success mb-0 fw-bold">$0.00</h2>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
             </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <div class="card p-4 text-center">
+                    <div class="card-body d-flex flex-column align-items-center p-0">
+                        <div class="icon-box-lg bg-success bg-opacity-10 text-success">
+                            <i class="bi bi-cash-coin"></i>
+                        </div>
+                        <h5>Mis Comisiones</h5>
+                        <p>Acumulado del mes.</p>
+                        <div class="mt-auto w-100 py-2 bg-success bg-opacity-10 rounded-3 border border-success border-opacity-25">
+                            <h4 class="text-success mb-0 fw-bold">$0.00</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
         {% endif %}
 
     </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const body = document.body;
+
+        themeToggle.addEventListener('click', () => {
+            const isDark = body.getAttribute('data-bs-theme') === 'dark';
+            body.setAttribute('data-bs-theme', isDark ? 'light' : 'dark');
+            themeIcon.className = isDark ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+        });
+    </script>
 </body>
 </html>
