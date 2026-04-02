@@ -1,16 +1,16 @@
 # inventario/views.py
 from django.shortcuts import redirect, get_object_or_404, render
-from inventario.models import Material, Orden, Producto, Iconos, PedidoMaterial
+from inventario.models import Material, Orden, Producto, Iconos, PedidoMaterial, Receta
 from django.db.models import F
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 
 """
-TODO Crear forma de agregar materiales al inventario solo para jefe/admin, con su cantidad, unidad de medida, y proveedor. 
-TODO Encargado de admin y jefe puedan agregar materiales cantidad, proveedor, cuando se entreguen las ordenes de materiales.
-Ademas de crear ordenes de materiales desde la interfaz de inventario, el encargado de inventario puede marcar como recibidos los pedidos de materiales, y el sistema actualiza el stock automáticamente.
-TODO Crear forma de retroceder el estatus de una orden, por ejemplo si se marca como terminada por error, que el encargado de inventario pueda marcarla como en producción nuevamente.
-TODO Crear una forma de observar pedidos pasados y terminados en una vista .html separada para el encargado de inventario, con filtros por fecha, cliente, estatus, folio, etc.
+TODO se necesita que todo lo que se pida lleve el nombre del usuario que lo hizo, para tener un mejor control de quién hizo qué. 
+Esto se puede hacer con request.user.username y guardarlo en un campo adicional en cada modelo 
+(Ej: creado_por, modificado_por) o simplemente mostrarlo en los logs de admin.
+
+Tanto como pedir material, crear producto, actualizar estado, avanzar orden, etc.
 """
 
 def es_jefe(user):
@@ -23,12 +23,11 @@ def es_ventas(user):
     return es_jefe(user) or user.groups.filter(name='Vendedoras').exists()
  
    #nota: solo administradores pueden crear productos, no los encargados de inventario, para evitar errores en la creación de productos y su receta. Solo el admin puede crear productos, pero el encargado de inventario puede actualizar su estado a terminado o recibido.
-@user_passes_test(es_jefe) # Forma más limpia de verificar superusuario
+@user_passes_test(es_jefe)
 def crear_producto(request):
     if request.method == 'POST':
-        # Recogemos los datos del formulario
         nombre = request.POST.get('nombre')
-        descripcion = request.POST.get('descripcion', '') # Por defecto vacío si no viene
+        descripcion = request.POST.get('descripcion', '')
         precio_menudeo = request.POST.get('precio_menudeo', 0)
         precio_mayoreo = request.POST.get('precio_mayoreo', 0)
         stock = request.POST.get('stock_exhibicion', 0)
@@ -45,11 +44,10 @@ def crear_producto(request):
                 estado='terminado'
             )
             
-            # Asignamos el icono si el usuario eligió uno
             if icono_id:
                 nuevo_prod.icono_representativo_id = icono_id
                 
-            nuevo_prod.save() # AHORA SÍ está protegido dentro del IF
+            nuevo_prod.save()
             messages.success(request, f'Producto "{nombre}" creado exitosamente.')
             return redirect('catalogo_productos') # Asumiendo que en urls.py tu dashboard se llama 'home'
         else:
@@ -59,6 +57,61 @@ def crear_producto(request):
     iconos = Iconos.objects.filter(activo=True)
     return render(request, 'crear_producto.html', {'iconos': iconos})
 
+@user_passes_test(es_jefe)
+def agregar_material(request):
+    if request.method == 'POST':
+        nombre = request.POST.get('nombre')
+        unidad = request.POST.get('unidad_medida')
+        precio_costo = request.POST.get('precio_costo')
+        stock_minimo = request.POST.get('stock_minimo', 5)
+        stock_inicial = request.POST.get('stock_inicial', 0)
+
+        if nombre and precio_costo:
+            Material.objects.create(
+                nombre=nombre,
+                unidad_medida=unidad,
+                precio_costo=precio_costo,
+                stock_minimo=stock_minimo,
+                stock_actual=stock_inicial
+            )
+            messages.success(request, f'Material "{nombre}" agregado exitosamente.')
+            return redirect('inventario_print')
+
+    return render(request, 'agregar_material.html', {'unidades': Material.UNIDAD_CHOICES})
+
+@user_passes_test(es_jefe)
+def cancelar_orden(request, orden_id):
+    if request.method == 'POST':
+        orden = get_object_or_404(Orden, id=orden_id)
+        orden.estatus = 'CANCELADO'
+        orden.save()
+        messages.warning(request, f'La Orden #{orden.id} ha sido cancelada. Ya no aparecerá en el taller.')
+    return redirect('historial_ordenes')
+
+@user_passes_test(es_jefe)
+def eliminar_producto(request, producto_id):
+    if request.method == 'POST':
+        producto = get_object_or_404(Producto, id=producto_id)
+        producto.activo = False # Soft Delete
+        producto.save()
+        messages.info(request, f'El producto "{producto.nombre}" ha sido eliminado del catálogo.')
+    return redirect('catalogo_productos')
+
+@user_passes_test(es_jefe)
+def eliminar_ingrediente(request, receta_id):
+    if request.method == 'POST':
+        # Buscamos el registro en la tabla intermedia 'Receta'
+        ingrediente = get_object_or_404(Receta, id=receta_id)
+        producto_id = ingrediente.producto.id # Guardamos el id para saber a dónde regresar
+        
+        # Soft delete: lo desactivamos en lugar de borrarlo
+        ingrediente.activo = False
+        ingrediente.save()
+        
+        messages.warning(request, f'Se quitó "{ingrediente.material.nombre}" de la receta.')
+        return redirect('gestionar_receta', producto_id=producto_id)
+        
+    return redirect('catalogo_productos')
 
 # --- VISTA PARA "BORRAR" (Solo Admin) ---
 @user_passes_test(es_jefe)
@@ -82,7 +135,72 @@ def actualizar_estado_producto(request, pk):
         producto.estado = nuevo_estado
         producto.save()
         return redirect('almacen')
+
+@user_passes_test(es_almacen)
+def inventario_print(request):
+    # Traemos solo los materiales activos, ordenados alfabéticamente
+    materiales = Material.objects.filter(activo=True).order_by('nombre')
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    
+    return render(request, 'inventario_print.html', {
+        'materiales': materiales,
+        'rol': rol_actual
+    })
+
+@user_passes_test(es_almacen)
+def gestionar_receta(request, producto_id):
+    producto = get_object_or_404(Producto, id=producto_id)
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    
+    # Lógica para agregar un material a la receta (SOLO JEFE)
+    if request.method == 'POST' and rol_actual == 'Jefe':
+        material_id = request.POST.get('material_id')
+        cantidad = request.POST.get('cantidad_usada')
         
+        if material_id and cantidad:
+            material = get_object_or_404(Material, id=material_id)
+            # Evitamos duplicados usando get_or_create
+            Receta.objects.get_or_create(
+                producto=producto,
+                material=material,
+                defaults={'cantidad_usada': cantidad}
+            )
+            messages.success(request, f'{material.nombre} agregado a la receta.')
+            return redirect('gestionar_receta', producto_id=producto.id)
+
+    # Calculamos cuánto cuesta fabricarlo hoy
+    costo_sugerido = producto.calcular_costo_materiales()
+    materiales_disponibles = Material.objects.filter(activo=True)
+    
+    return render(request, 'gestionar_receta.html', {
+        'producto': producto,
+        'receta': producto.receta.filter(activo=True),
+        'materiales_disponibles': materiales_disponibles,
+        'costo_sugerido': costo_sugerido,
+        'rol': rol_actual
+    })
+
+@user_passes_test(es_almacen)
+def llegadas_material_view(request):
+    # Ya no le pasamos las alertas aquí, solo las entregas
+    proximas_entregas = PedidoMaterial.objects.filter(recibido=False).order_by('fecha_esperada')
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    
+    return render(request, 'llegadas.html', {
+        'proximas_entregas': proximas_entregas, 
+        'rol': rol_actual
+    })
+
+@user_passes_test(es_almacen)
+def alertas_material_view(request):
+    # Como stock_disponible es una @property, no podemos usar filter() directamente en la BD.
+    # Así que traemos los activos y los filtramos con Python usando la función que creaste en el modelo.
+    materiales = Material.objects.filter(activo=True)
+    alertas = [m for m in materiales if m.esta_bajo_minimo()]
+    
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    return render(request, 'alertas_inventario.html', {'alertas': alertas, 'rol': rol_actual})
+
 @user_passes_test(es_almacen)
 def avanzar_estatus_orden(request, orden_id):
     if request.method == 'POST':

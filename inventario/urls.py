@@ -3,10 +3,10 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    # --- NUEVAS RUTAS DE LOS MÓDULOS ---
     path('ordenes/', views.lista_ordenes_view, name='lista_ordenes'),
     path('llegadas/', views.llegadas_material_view, name='llegadas_material'),
     path('catalogo/', views.catalogo_productos_view, name='catalogo_productos'),
+    
     
     # --- PRODUCTOS ---
     path('producto/nuevo/', views.crear_producto, name='crear_producto'),
@@ -24,4 +24,10 @@ urlpatterns = [
     # --- MATERIALES / PEDIDOS A PROVEDORES ---
     path('material/historial/', views.historial_pedidos_material, name='historial_pedidos_material'),
     path('material/pedir/', views.solicitar_material, name='solicitar_material'),
+    path('material/agregar/', views.agregar_material, name='agregar_material'),
+    path('producto/receta/<int:producto_id>/', views.gestionar_receta, name='gestionar_receta'),
+    path('orden/cancelar/<int:orden_id>/', views.cancelar_orden, name='cancelar_orden'),
+    path('inventario/print/', views.inventario_print, name='inventario_print'), 
+    path('producto/receta/quitar/<int:receta_id>/', views.eliminar_ingrediente, name='eliminar_ingrediente'),
+    path('material/alertas/', views.alertas_material_view, name='alertas_material'),
 ]

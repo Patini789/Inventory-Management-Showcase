@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventario General - Sistema Taller</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .navbar-brand { font-weight: 600; letter-spacing: -0.5px; }
+        @media print {
+            .no-print { display: none !important; }
+            .card { border: none !important; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-4 py-3 no-print">
+        <div class="container">
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-clipboard2-data text-success me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            </span>
+            <a href="{% url 'home' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Menú
+            </a>
+        </div>
+    </nav>
+    <div class="d-flex justify-content-between align-items-center mb-4 mt-2">
+            <div>
+                <h3 class="mb-0 fw-bold text-dark">Inventario General de Materiales</h3>
+                <p class="text-muted small mb-0 no-print">Control de existencias y alertas de stock.</p>
+            </div>
+            <div class="no-print">
+                <a href="{% url 'alertas_material' %}" class="btn btn-outline-danger me-2 shadow-sm fw-medium">
+                    <i class="bi bi-bell-fill"></i> Alertas de Material
+                </a>
+                
+                <button onclick="window.print()" class="btn btn-outline-secondary me-2 shadow-sm">
+                    <i class="bi bi-printer"></i> Imprimir
+                </button>
+                {% if rol == 'Jefe' %}
+                    <a href="{% url 'agregar_material' %}" class="btn btn-primary shadow-sm">+ Nuevo Material</a>
+                {% endif %}
+            </div>
+        </div>
+
+    <div class="container pb-5">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show no-print" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="d-flex justify-content-between align-items-center mb-4 mt-2">
+            <div>
+                <h3 class="mb-0 fw-bold text-dark">Inventario General de Materiales</h3>
+                <p class="text-muted small mb-0 no-print">Control de existencias y alertas de stock.</p>
+            </div>
+            <div class="no-print">
+                <button onclick="window.print()" class="btn btn-outline-secondary me-2">
+                    <i class="bi bi-printer"></i> Imprimir
+                </button>
+                {% if rol == 'Jefe' %}
+                    <a href="{% url 'agregar_material' %}" class="btn btn-primary">+ Nuevo Material</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0 table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Material</th>
+                            <th class="text-center" title="Lo que hay físicamente en la caja">Stock Físico (Actual)</th>
+                            <th class="text-center text-warning" title="Lo que se requiere para terminar las órdenes activas">Stock Necesario (En Taller)</th>
+                            <th class="text-center text-info" title="Lo que realmente queda libre">Stock Disponible</th>
+                            <th class="text-center">Min. Sugerido</th>
+                            <th>Unidad</th>
+                            {% if rol == 'Jefe' %}
+                                <th class="text-end px-4">Costo de Compra</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for material in materiales %}
+                            <tr class="{% if material.esta_bajo_minimo %}table-danger{% endif %}">
+                                <td class="fw-medium">{{ material.nombre }}</td>
+                                
+                                <td class="text-center fw-bold">{{ material.stock_actual }}</td>
+                                
+                                <td class="text-center text-warning-emphasis fw-bold bg-warning-subtle border-start border-end border-warning-subtle">
+                                    {{ material.stock_necesario }}
+                                </td>
+                                
+                                <td class="text-center fw-bold text-primary">
+                                    {{ material.stock_disponible }}
+                                </td>
+                                
+                                <td class="text-center text-muted small">{{ material.stock_minimo }}</td>
+                                <td>{{ material.get_unidad_medida_display }}</td>
+                                
+                                {% if rol == 'Jefe' %}
+                                    <td class="text-end px-4">${{ material.precio_costo }}</td>
+                                {% endif %}
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">No hay materiales registrados.</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

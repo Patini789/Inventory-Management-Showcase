@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agregar Material - Sistema Taller</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6">
+                
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h3 class="fw-bold text-dark m-0">Agregar Nuevo Material</h3>
+                    <a href="{% url 'home' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Volver</a>
+                </div>
+
+                <div class="card shadow-sm border-0 rounded-4 p-4">
+                    <form method="POST" action="{% url 'agregar_material' %}">
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label class="form-label fw-medium">Nombre del Material</label>
+                            <input type="text" name="nombre" class="form-control" placeholder="Ej. Madera de Pino 2x4" required>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-medium">Unidad de Medida</label>
+                                <select name="unidad_medida" class="form-select" required>
+                                    {% for valor, texto in unidades %}
+                                        <option value="{{ valor }}">{{ texto }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-medium">Precio de Costo ($)</label>
+                                <input type="number" step="0.01" name="precio_costo" class="form-control" placeholder="0.00" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label fw-medium">Stock Inicial</label>
+                                <input type="number" step="0.01" name="stock_inicial" class="form-control" value="0" required>
+                            </div>
+                            <div class="col-md-6 mb-4">
+                                <label class="form-label fw-medium">Stock Mínimo (Alerta)</label>
+                                <input type="number" step="0.01" name="stock_minimo" class="form-control" value="5" required>
+                                <div class="form-text">Te avisaremos si el inventario baja de este número.</div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold shadow-sm">
+                            Guardar Material en Inventario
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</body>
+</html>

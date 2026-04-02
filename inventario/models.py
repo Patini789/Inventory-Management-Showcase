@@ -3,23 +3,6 @@ from django.db import models
 from django.contrib.auth.models import User # Usaremos el sistema de usuarios de Django
 
 """
---- hecho ---
-TODO Usar sqlite para debug (hecho) 
-TODO Crear tablas principales:  (hecho)
-- Usuarios
-- Materiales
-- Productos
-- Equipos
-
---- falta --- 
-TODO asignar permisos y autentificacion: (falta vendedoras)
-- Jefe: Permiso total
-- Vendedoras: Solo ventas y precios
-- Almacen: Solo inventario y status de pedido.
-
-TODO definir una lista de materiales, que el admin pueda agregar mas pero el de 
-inventario solo pueda escoger de esa lista 
-
 NOTA: Nada se borra solo se desactiva la vista,
 no se admiten imagenes al servidor a menos que el cliente lo pida
 """
@@ -33,7 +16,7 @@ class ModeloBase(models.Model):
     fecha_modificacion = models.DateTimeField(auto_now=True)
 
     class Meta:
-        abstract = True # Django no crea tabla para esto, solo lo hereda
+        abstract = True 
 
 # --- 1. EQUIPOS Y USUARIOS ---
 class Equipo(ModeloBase):
@@ -64,15 +47,49 @@ class Material(ModeloBase):
     precio_costo = models.DecimalField(max_digits=10, decimal_places=2, help_text="Costo actual de compra")
     unidad_medida = models.CharField(max_length=2, choices=UNIDAD_CHOICES, default=UNIDADES)
     
-    # Inventario
+    # Inventario Físico Real en Bodega
     stock_actual = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     stock_minimo = models.DecimalField(max_digits=10, decimal_places=2, default=5, help_text="Alerta si baja de esto")
 
     class Meta:
         verbose_name_plural = "Materiales"
 
+    @property
+    def stock_necesario(self):
+        """
+        Calcula dinámicamente cuánto material está "apartado" o se requiere 
+        para fabricar los carritos de las órdenes activas.
+        """
+        from django.db.models import Sum
+        total_necesario = 0
+        
+        # Recorremos todas las recetas en las que se utiliza este material
+        for receta in self.receta_set.filter(activo=True):
+            # Sumamos cuántos de ESE producto se han pedido en órdenes activas
+            pedidos = receta.producto.detalleorden_set.filter(
+                orden__estatus__in=['PENDIENTE', 'PRODUCCION'], # Estatus de tu TODO a cambiar después
+                orden__activo=True,
+                activo=True
+            ).aggregate(total_pedido=Sum('cantidad'))
+            
+            cantidad_productos_pedidos = pedidos['total_pedido'] or 0
+            
+            # Multiplicamos la cantidad de productos a hacer x la cantidad de material que lleva la receta
+            total_necesario += (cantidad_productos_pedidos * receta.cantidad_usada)
+            
+        return total_necesario
+
+    @property
+    def stock_disponible(self):
+        """
+        Es el stock real que queda libre para nuevas órdenes.
+        Si hay 10 en almacén y se necesitan 8, disponibles = 2.
+        """
+        return self.stock_actual - self.stock_necesario
+
     def esta_bajo_minimo(self):
-        return self.stock_actual <= self.stock_minimo
+        # Ahora la alerta es mucho más inteligente: te avisa si el stock LIBRE cae por debajo del mínimo
+        return self.stock_disponible <= self.stock_minimo
 
     def __str__(self):
         return f"{self.nombre} ({self.stock_actual} {self.unidad_medida})"
@@ -88,12 +105,6 @@ class Producto(ModeloBase):
     costo_mano_obra = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     
     stock_exhibicion = models.IntegerField(default=0, verbose_name="Stock en Exibición")
-
-    #ESTADOS_CHOICES = [
-    #    ('proceso', 'En Fabricación'),
-    #    ('terminado', 'Creado / Listo'),
-    #    ('recibido', 'Recibido en Almacén'),
-    #]
 
     icono_representativo = models.ForeignKey('Iconos', on_delete=models.SET_NULL, null=True, blank=True)
 
@@ -130,9 +141,10 @@ class Receta(ModeloBase):
 # --- 5. ORDENES (La Venta / "Header") ---
 class Orden(ModeloBase):
     ESTATUS_CHOICES = [
-        ('PENDIENTE', 'Pendiente de Pago'), # cambiar
-        ('PRODUCCION', 'En Producción'), # cambiar
-        ('TERMINADO', 'Terminado'), # cambiar
+        # TODO esto se va a cambiar
+        ('PENDIENTE', 'Pendiente de Pago'), # cambiar a Ensamble
+        ('PRODUCCION', 'En Producción'), # cambiar a Empacado
+        ('TERMINADO', 'Terminado'), # cambiar En almacén
         ('ENTREGADO', 'Entregado'),
         ('CANCELADO', 'Cancelado'),
     ]

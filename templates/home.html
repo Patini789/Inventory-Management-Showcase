@@ -154,6 +154,19 @@
                 <div class="col-md-6 col-lg-4">
                     <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
                         <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-success-subtle text-success">
+                                <i class="bi bi-clipboard2-data"></i>
+                            </div>
+                            <h5 class="fw-semibold text-dark">Inventario General</h5>
+                            <p class="text-muted small mb-4">Ver todos los materiales, alertas de stock e imprimir reporte.</p>
+                            <a href="{% url 'inventario_print' %}" class="btn btn-light text-success w-100 mt-auto fw-medium stretched-link border-0 bg-light">Ver Inventario</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
                             <div class="icon-box-lg bg-secondary-subtle text-secondary">
                                 <i class="bi bi-journal-text"></i>
                             </div>
@@ -187,6 +200,24 @@
                             <h5 class="fw-semibold text-primary-emphasis">Nuevo Producto</h5>
                             <p class="text-primary-emphasis opacity-75 small mb-4">Crear artículos y armar nuevas recetas para el sistema.</p>
                             <a href="{% url 'crear_producto' %}" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">+ Crear Producto</a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                {% if rol == 'Jefe' %}
+                <div class="col-md-6 col-lg-4">
+                    </div>
+
+                <div class="col-md-6 col-lg-4">
+                    <div class="card shadow-sm h-100 text-center p-4 hover-lift position-relative border border-primary-subtle bg-primary-subtle">
+                        <div class="card-body d-flex flex-column align-items-center p-0">
+                            <div class="icon-box-lg bg-white text-primary shadow-sm">
+                                <i class="bi bi-box-fill"></i>
+                            </div>
+                            <h5 class="fw-semibold text-primary-emphasis">Nuevo Material</h5>
+                            <p class="text-primary-emphasis opacity-75 small mb-4">Dar de alta nuevos insumos y materias primas en la base de datos.</p>
+                            <a href="{% url 'agregar_material' %}" class="btn btn-primary w-100 mt-auto fw-medium stretched-link shadow-sm">+ Crear Material</a>
                         </div>
                     </div>
                 </div>

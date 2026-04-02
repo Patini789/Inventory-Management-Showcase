@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receta: {{ producto.nombre }}</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .navbar-brand { font-weight: 600; letter-spacing: -0.5px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-4 py-3">
+        <div class="container">
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-list-check text-info me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            </span>
+            <a href="{% url 'catalogo_productos' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Volver al Catálogo
+            </a>
+        </div>
+    </nav>
+
+    <div class="container pb-5">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <div class="mb-4">
+            <h3 class="fw-bold text-dark">Receta: {{ producto.nombre }}</h3>
+            <p class="text-muted">Materiales necesarios para fabricar una unidad de este producto.</p>
+        </div>
+
+        <div class="alert alert-info border-info-subtle shadow-sm mb-4">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-info-circle-fill fs-4 me-3 text-info"></i>
+                <div>
+                    <h6 class="mb-1 fw-bold">Costo total de materiales (basado en precios de hoy): ${{ costo_sugerido }}</h6>
+                    <small class="mb-0">Este es el costo base sugerido. Si editas el precio del producto, procura que cubra este monto más la mano de obra.</small>
+                </div>
+            </div>
+        </div>
+
+        {% if rol == 'Jefe' %}
+        <div class="card shadow-sm border-primary-subtle mb-4">
+            <div class="card-header bg-primary-subtle text-primary-emphasis fw-semibold">
+                <i class="bi bi-plus-circle me-1"></i> Añadir Material a la Receta
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-medium">Seleccionar Material</label>
+                            <select name="material_id" class="form-select" required>
+                                <option value="">Elige un material del inventario...</option>
+                                {% for mat in materiales_disponibles %}
+                                    <option value="{{ mat.id }}">{{ mat.nombre }} ({{ mat.get_unidad_medida_display }}) - ${{ mat.precio_costo }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Cantidad Necesaria</label>
+                            <input type="number" step="0.01" name="cantidad_usada" class="form-control" placeholder="Ej. 1.5" required>
+                        </div>
+                        <div class="col-md-3">
+                            <button type="submit" class="btn btn-primary w-100 fw-medium">Agregar</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="px-4">Material Requerido</th>
+                            <th class="text-center">Cantidad Usada</th>
+                            {% if rol == 'Jefe' %}
+                                <th class="text-end px-4">Costo Parcial (Hoy)</th>
+                                <th class="text-center" width="80">Quitar</th> {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in receta %}
+                        <tr>
+                            <td class="px-4 fw-medium">{{ item.material.nombre }}</td>
+                            <td class="text-center">
+                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-2">
+                                    {{ item.cantidad_usada }} {{ item.material.get_unidad_medida_display }}
+                                </span>
+                            </td>
+                            {% if rol == 'Jefe' %}
+                                <td class="text-end px-4 text-danger fw-medium">${{ item.costo_parcial }}</td>
+                                <td class="text-center">
+                                    <form method="POST" action="{% url 'eliminar_ingrediente' item.id %}" class="m-0" style="display:inline;">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-circle p-1" title="Quitar material de la receta" onclick="return confirm('¿Seguro que deseas quitar este material de la receta?');">
+                                            <i class="bi bi-x-lg"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            {% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="{% if rol == 'Jefe' %}4{% else %}2{% endif %}" class="text-center py-4 text-muted">
+                                No hay materiales asignados a esta receta aún.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

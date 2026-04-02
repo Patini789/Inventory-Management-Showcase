@@ -22,7 +22,7 @@
             letter-spacing: -0.5px;
         }
         .table > :not(caption) > * > * {
-            padding: 1rem 0.75rem; /* Filas un poco más espaciosas */
+            padding: 1rem 0.75rem;
         }
         .icon-box {
             width: 45px;
@@ -93,9 +93,7 @@
                             <th>Detalles del Producto</th>
                             <th>Estructura de Precios</th>
                             <th class="text-center">Inventario</th>
-                            {% if rol == 'Jefe' %}
-                            <th class="text-center" width="100">Acciones</th>
-                            {% endif %}
+                            <th class="text-center" width="130">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -140,13 +138,20 @@
                                     </span>
                                 {% endif %}
                             </td>
-                            {% if rol == 'Jefe' %}
                             <td class="text-center">
-                                <a href="{% url 'eliminar_producto' p.id %}" class="btn btn-outline-danger btn-sm rounded-circle p-2" title="Desactivar producto" onclick="return confirm('¿Estás seguro de desactivar este producto?')">
-                                    <i class="bi bi-trash3"></i>
+                                <a href="{% url 'gestionar_receta' p.id %}" class="btn btn-outline-info btn-sm rounded-circle p-2" title="Ver/Gestionar Receta">
+                                    <i class="bi bi-list-check"></i>
                                 </a>
+                                
+                                {% if rol == 'Jefe' %}
+                                <form method="POST" action="{% url 'eliminar_producto' p.id %}" style="display:inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-danger btn-sm rounded-circle p-2 ms-1" title="Desactivar producto" onclick="return confirm('¿Estás seguro de desactivar este producto?')">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
                             </td>
-                            {% endif %}
                         </tr>
                         {% empty %}
                         <tr>
