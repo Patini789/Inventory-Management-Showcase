@@ -21,8 +21,7 @@ def es_almacen(user):
 
 def es_ventas(user):
     return es_jefe(user) or user.groups.filter(name='Vendedoras').exists()
- 
-   #nota: solo administradores pueden crear productos, no los encargados de inventario, para evitar errores en la creación de productos y su receta. Solo el admin puede crear productos, pero el encargado de inventario puede actualizar su estado a terminado o recibido.
+
 @user_passes_test(es_jefe)
 def crear_producto(request):
     if request.method == 'POST':
@@ -33,14 +32,15 @@ def crear_producto(request):
         stock = request.POST.get('stock_exhibicion', 0)
         icono_id = request.POST.get('icono_representativo')
         
-        # Validación: Solo guardamos si hay nombre y precio
         if nombre and precio_menudeo:
             nuevo_prod = Producto(
                 nombre=nombre,
                 descripcion=descripcion,
                 precio_menudeo=precio_menudeo,
                 precio_mayoreo=precio_mayoreo,
-                stock_exhibicion=stock
+                stock_exhibicion=stock,
+                creado_por=request.user,# Nuevos para logs
+                modificado_por=request.user# 
             )
             
             if icono_id:
@@ -70,7 +70,9 @@ def agregar_material(request):
                 unidad_medida=unidad,
                 precio_costo=precio_costo,
                 stock_minimo=stock_minimo,
-                stock_actual=stock_inicial
+                stock_actual=stock_inicial,
+                creado_por=request.user,# Nuevos para logs
+                modificado_por=request.user#
             )
             messages.success(request, f'Material "{nombre}" agregado exitosamente.')
             return redirect('inventario_print')
@@ -84,13 +86,15 @@ def cancelar_orden(request, orden_id):
         orden.estatus = 'CANCELADO'
         orden.save()
         messages.warning(request, f'La Orden #{orden.id} ha sido cancelada. Ya no aparecerá en el taller.')
+        orden.modificado_por = request.user
     return redirect('historial_ordenes')
 
 @user_passes_test(es_jefe)
 def eliminar_producto(request, producto_id):
     if request.method == 'POST':
         producto = get_object_or_404(Producto, id=producto_id)
-        producto.activo = False # Soft Delete
+        producto.activo = False
+        producto.modificado_por = request.user
         producto.save()
         messages.info(request, f'El producto "{producto.nombre}" ha sido eliminado del catálogo.')
     return redirect('catalogo_productos')
@@ -214,6 +218,8 @@ def avanzar_estatus_orden(request, orden_id):
         elif orden.estatus == 'TERMINADO':
             orden.estatus = 'ENTREGADO'
             messages.success(request, f'Orden #{orden.id} marcada como entregada.')
+        
+        orden.modificado_por = request.user # Para logs de quién hizo el cambio
             
         orden.save()
         
@@ -234,6 +240,8 @@ def retroceder_estatus_orden(request, orden_id):
         elif orden.estatus == 'PRODUCCION':
             orden.estatus = 'PENDIENTE'
             messages.warning(request, f'Orden #{orden.id} regresó a PENDIENTE.')
+
+        orden.modificado_por = request.user
             
         orden.save()
         
@@ -247,12 +255,13 @@ def recibir_pedido_material(request, pedido_id):
         
         if not pedido.recibido:
             pedido.recibido = True
-            pedido.save() # Al hacer save(), se dispara la lógica que hicimos en models.py sumando el stock
+            pedido.modificado_por = request.user
+            pedido.save()
             messages.success(request, f'Se recibieron {pedido.cantidad} de {pedido.material.nombre}. Stock actualizado.')
         else:
             messages.info(request, 'Este pedido ya había sido recibido.')
             
-    return redirect('llegadas_material') # O a la vista de pedidos de material que tengas
+    return redirect('llegadas_material')
 
 
 @user_passes_test(es_almacen)
@@ -282,9 +291,12 @@ def historial_ordenes(request):
         # Filtramos por rango de fecha (asumiendo que fecha_venta es DateTime)
         ordenes = ordenes.filter(fecha_venta__date__range=[fecha_inicio, fecha_fin])
 
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+
     context = {
         'ordenes': ordenes,
-        'opciones_estatus': ['ENTREGADO', 'CANCELADO']
+        'opciones_estatus': ['ENTREGADO', 'CANCELADO'],
+        'rol': rol_actual 
     }
     return render(request, 'historial_ordenes.html', context)
 
@@ -338,7 +350,9 @@ def solicitar_material(request):
                 cantidad=cantidad,
                 proveedor=proveedor,
                 fecha_esperada=fecha,
-                notas=notas
+                notas=notas,
+                creado_por=request.user,# Para logs
+                modificado_por=request.user#
             )
             messages.success(request, f"Se ha registrado el pedido de material correctamente.")
             return redirect('llegadas_material') # Redirige a la vista de llegadas pendientes

@@ -129,7 +129,7 @@
                     <thead class="bg-light">
                         <tr>
                             <th class="ps-4">Folio</th>
-                            <th>Cliente</th>
+                            <th>Cliente y Detalles</th>
                             <th>Fecha de Venta</th>
                             <th>Estatus Final</th>
                         </tr>
@@ -141,7 +141,15 @@
                                 <span class="fw-semibold text-dark">#{{ orden.id }}</span>
                             </td>
                             <td>
-                                <div class="fw-medium">{{ orden.cliente }}</div>
+                                <div class="fw-medium text-dark">{{ orden.cliente }}</div>
+                                
+                                {% if rol == 'Jefe' %}
+                                <div class="text-muted small mt-1" style="font-size: 0.75rem;">
+                                    <div><i class="bi bi-person-plus me-1"></i> Creada por: <strong>{{ orden.creado_por.username|default:"Sistema" }}</strong></div>
+                                    <div><i class="bi bi-person-gear me-1"></i> Cerrada por: <strong>{{ orden.modificado_por.username|default:"Sistema" }}</strong></div>
+                                </div>
+                                {% endif %}
+                                
                             </td>
                             <td>
                                 <div class="text-secondary small">

@@ -8,15 +8,18 @@ no se admiten imagenes al servidor a menos que el cliente lo pida
 """
 class ModeloBase(models.Model):
     """
-    Clase abstracta para manejar el 'Soft Delete'.
-    Si borras algo en el admin, cámbialo a activo=False en lugar de borrarlo.
+    Clase abstracta para manejar el 'Soft Delete' y Auditoría.
     """
     activo = models.BooleanField(default=True, verbose_name="Activo / Visible")
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_modificacion = models.DateTimeField(auto_now=True)
+    
+    # NUEVOS CAMPOS DE AUDITORÍA
+    creado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    modificado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 
     class Meta:
-        abstract = True 
+        abstract = True
 
 # --- 1. EQUIPOS Y USUARIOS ---
 class Equipo(ModeloBase):

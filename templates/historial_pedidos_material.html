@@ -1,49 +1,90 @@
-{% extends "base.html" %}
-{% block content %}
-<div class="container pb-5">
-    <div class="d-flex align-items-center mb-4 mt-2">
-        <div class="bg-dark text-white p-3 rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
-            <i class="bi bi-clock-history fs-4"></i>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Historial de Compras - Sistema Taller</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .navbar-brand { font-weight: 600; letter-spacing: -0.5px; }
+        .card { border: none; border-radius: 16px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-4 py-3">
+        <div class="container">
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-file-earmark-medical text-dark me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            </span>
+            <a href="{% url 'home' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Menú
+            </a>
         </div>
-        <div>
-            <h3 class="mb-0 fw-bold text-dark">Historial de Compras</h3>
-            <p class="text-muted small mb-0">Registro histórico de materiales ingresados a bodega.</p>
-        </div>
-    </div>
+    </nav>
 
-    <div class="card shadow-sm">
-        <div class="card-body p-0 table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="bg-light">
-                    <tr>
-                        <th class="ps-4">Folio</th>
-                        <th>Material</th>
-                        <th>Cantidad</th>
-                        <th>Proveedor</th>
-                        <th>Fecha de Ingreso</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for p in pedidos %}
-                    <tr>
-                        <td class="ps-4">
-                            <span class="badge bg-dark rounded-pill">#{{ p.id }}</span>
-                        </td>
-                        <td><div class="fw-semibold">{{ p.material.nombre }}</div></td>
-                        <td>{{ p.cantidad }} <small class="text-muted">{{ p.material.get_unidad_medida_display }}</small></td>
-                        <td>{{ p.proveedor|default:"Sin registro" }}</td>
-                        <td class="text-secondary small">
-                            <i class="bi bi-calendar-check me-1"></i>{{ p.fecha_modificacion|date:"d M Y" }}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="5" class="text-center py-5 text-muted">No hay registros de compras terminadas.</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+    <div class="container pb-5">
+        <div class="d-flex align-items-center mb-4">
+            <div class="bg-dark text-white p-3 rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                <i class="bi bi-box2-heart fs-4"></i>
+            </div>
+            <div>
+                <h3 class="mb-0 fw-semibold text-dark">Historial de Material Recibido</h3>
+                <p class="text-muted small mb-0">Folios de compras que ya ingresaron a la bodega.</p>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-body p-0 table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">Folio y Material</th>
+                            <th>Proveedor</th>
+                            <th>Fecha de Llegada</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pedido in pedidos %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-semibold text-dark">Folio #{{ pedido.id }}</div>
+                                <div class="text-secondary">{{ pedido.cantidad }} {{ pedido.material.unidad_medida }} de {{ pedido.material.nombre }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-medium text-dark"><i class="bi bi-building me-1 text-muted"></i> {{ pedido.proveedor|default:"No especificado" }}</div>
+                            </td>
+                            <td>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2 mb-1">
+                                    <i class="bi bi-check2-all me-1"></i> Recibido
+                                </span>
+                                <div class="text-muted small mt-1">{{ pedido.fecha_modificacion|date:"d M Y - H:i" }}</div>
+                                
+                                {% if rol == 'Jefe' %}
+                                <div class="mt-2 text-secondary" style="font-size: 0.75rem;">
+                                    <i class="bi bi-person-check me-1"></i> Recibido por: <strong>{{ pedido.modificado_por.username|default:"Sistema" }}</strong>
+                                </div>
+                                {% endif %}
+                                
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center py-5">
+                                <div class="text-muted">
+                                    <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                                    <h6 class="fw-semibold">No hay historial</h6>
+                                    <p class="small mb-0">Aún no se ha recibido ningún pedido de proveedores.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
-</div>
-{% endblock %}
+</body>
+</html>

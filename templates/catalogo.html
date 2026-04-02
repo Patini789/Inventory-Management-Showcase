@@ -152,6 +152,19 @@
                                 </form>
                                 {% endif %}
                             </td>
+                            <td>
+                                <div class="fw-semibold text-dark mb-1">{{ p.nombre }}</div>
+                                <div class="text-muted small" style="max-width: 300px;">
+                                    {{ p.descripcion|default:"Sin descripción registrada."|truncatechars:60 }}
+                                </div>
+                                
+                                {% if rol == 'Jefe' %}
+                                <div class="mt-2 text-secondary" style="font-size: 0.75rem;">
+                                    <i class="bi bi-person-badge text-primary opacity-75"></i> Alta por: <strong>{{ p.creado_por.username|default:"Sistema" }}</strong>
+                                </div>
+                                {% endif %}
+                                
+                            </td>
                         </tr>
                         {% empty %}
                         <tr>
