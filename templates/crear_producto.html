@@ -52,12 +52,12 @@
     <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-5 py-3">
         <div class="container">
             <span class="navbar-brand text-dark">
-                <i class="bi bi-box-seam text-primary me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| Nuevo Producto</span>
+                <i class="bi bi-box-seam text-primary me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
             </span>
             <a href="{% url 'home' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
-                <i class="bi bi-x-lg me-1"></i> Cancelar
+                <i class="bi bi-arrow-left me-1"></i> Menú
             </a>
-        </div>
+        </div>  
     </nav>
 
     <div class="container pb-5">

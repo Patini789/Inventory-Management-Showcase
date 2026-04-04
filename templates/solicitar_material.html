@@ -1,44 +1,73 @@
-{% extends "base.html" %}
-{% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-6">
-        <div class="card shadow">
-            <div class="card-header bg-primary text-white">
-                <h5 class="mb-0">Nueva Orden de Compra</h5>
-            </div>
-            <div class="card-body">
-                <form method="POST">
-                    {% csrf_token %}
-                    <div class="mb-3">
-                        <label class="form-label">Material</label>
-                        <select name="material" class="form-select" required>
-                            {% for m in materiales %}
-                            <option value="{{ m.id }}">{{ m.nombre }} (Stock: {{ m.stock_actual }})</option>
-                            {% endfor %}
-                        </select>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nueva Orden de Compra - Taller</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .navbar-brand { font-weight: 600; letter-spacing: -0.5px; }
+        .card { border: none; border-radius: 16px; }
+    </style>
+<body>
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-4 py-3">
+        <div class="container">
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-file-earmark-medical text-dark me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            </span>
+            <a href="{% url 'home' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Menú
+            </a>
+        </div>
+    </nav>
+
+
+
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body p-4">
+                        <form method="POST">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Material a Solicitar</label>
+                                <select name="material" class="form-select shadow-sm" required>
+                                    <option value="" selected disabled>Selecciona un insumo...</option>
+                                    {% for m in materiales %}
+                                    <option value="{{ m.id }}">{{ m.nombre }} (Actual: {{ m.stock_actual }} {{ m.get_unidad_medida_display }})</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Cantidad</label>
+                                    <input type="number" step="0.01" name="cantidad" class="form-control shadow-sm" placeholder="0.00" required>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Fecha Esperada</label>
+                                    <input type="date" name="fecha_esperada" class="form-control shadow-sm" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Proveedor sugerido</label>
+                                <input type="text" name="proveedor" class="form-control shadow-sm" placeholder="Ej: Maderería El Pino">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">Notas adicionales</label>
+                                <textarea name="notes" class="form-control shadow-sm" rows="3" placeholder="Detalles sobre color, calidad o urgencia..."></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
+                                <i class="bi bi-send-check me-2"></i>Registrar Pedido de Material
+                            </button>
+                        </form>
                     </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Cantidad</label>
-                            <input type="number" step="0.01" name="cantidad" class="form-control" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Fecha Esperada</label>
-                            <input type="date" name="fecha_esperada" class="form-control" required>
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Proveedor</label>
-                        <input type="text" name="proveedor" class="form-control" placeholder="Nombre de la empresa">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Notas</label>
-                        <textarea name="notas" class="form-control" rows="2"></textarea>
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100">Registrar Pedido</button>
-                </form>
+                </div>
             </div>
         </div>
     </div>
-</div>
-{% endblock %}
+</body>
+</html>

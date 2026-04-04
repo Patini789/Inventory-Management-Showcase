@@ -52,9 +52,9 @@ def crear_producto(request):
             return redirect('catalogo_productos') 
         else:
             messages.error(request, 'El nombre y el precio de menudeo son obligatorios.')
-
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
     iconos = Iconos.objects.filter(activo=True)
-    return render(request, 'crear_producto.html', {'iconos': iconos})
+    return render(request, 'crear_producto.html', {'iconos': iconos, 'rol': rol_actual})
 
 @user_passes_test(es_jefe)
 def agregar_material(request):
@@ -78,7 +78,8 @@ def agregar_material(request):
             messages.success(request, f'Material "{nombre}" agregado exitosamente.')
             return redirect('inventario_print')
 
-    return render(request, 'agregar_material.html', {'unidades': Material.UNIDAD_CHOICES})
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    return render(request, 'agregar_material.html', {'unidades': Material.UNIDAD_CHOICES, 'rol': rol_actual})
 
 # ==========================================
 # AJUSTAR INVENTARIO FÍSICO (Solo Jefe)
@@ -391,9 +392,10 @@ def solicitar_material(request):
         else:
             messages.error(request, "Por favor, rellena los campos obligatorios (Material, Cantidad y Fecha).")
 
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
     # Si es GET, cargamos los materiales activos para el select del formulario
     materiales = Material.objects.filter(activo=True)
-    return render(request, 'solicitar_material.html', {'materiales': materiales})
+    return render(request, 'solicitar_material.html', {'materiales': materiales, 'rol': rol_actual})
 
 
 @user_passes_test(es_almacen)
