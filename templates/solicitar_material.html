@@ -70,9 +70,14 @@
                                 <textarea name="notas" class="form-control bg-light" rows="3" placeholder="Detalles sobre urgencia, calidad solicitada o indicaciones para el chofer..."></textarea>
                             </div>
                             
-                            <button type="submit" class="btn btn-primary w-100 py-3 fw-bold shadow-sm d-flex justify-content-center align-items-center">
-                                <i class="bi bi-send-check me-2 fs-5"></i> Emitir Orden de Compra
-                            </button>
+                            <div class="d-flex gap-2 mt-4">
+                                <a href="{% url 'llegadas_material' %}" class="btn btn-light border py-2 fw-medium w-50">
+                                    Terminar y Volver
+                                </a>
+                                <button type="submit" class="btn btn-primary py-2 fw-bold shadow-sm w-50">
+                                    <i class="bi bi-plus-lg me-1"></i> Guardar y Pedir Otro
+                                </button>
+                            </div>
                         </form>
                     </div>
                 </div>

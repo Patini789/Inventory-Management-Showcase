@@ -1,6 +1,7 @@
 #inventario/models.py
 from django.db import models
 from django.contrib.auth.models import User # Usaremos el sistema de usuarios de Django
+from django.core.validators import MaxValueValidator, MinValueValidator
 
 """
 NOTA: Nada se borra solo se desactiva la vista,
@@ -50,8 +51,15 @@ class Material(ModeloBase):
     precio_costo = models.DecimalField(max_digits=10, decimal_places=2, help_text="Costo actual de compra")
     unidad_medida = models.CharField(max_length=2, choices=UNIDAD_CHOICES, default=UNIDADES)
     
-    # Inventario Físico Real en Bodega
-    stock_actual = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    stock_actual = models.DecimalField(
+        max_digits=12, 
+        decimal_places=2, 
+        default=0,
+        validators=[
+            MinValueValidator(0),
+            MaxValueValidator(9999999999.99)
+        ]
+    )
     stock_minimo = models.DecimalField(max_digits=10, decimal_places=2, default=5, help_text="Alerta si baja de esto")
 
     class Meta:
@@ -233,6 +241,12 @@ class Iconos(ModeloBase):
     icono = models.CharField(max_length=50, choices=ICONOS_CHOICES, default='bi-box')
     
 class PedidoMaterial(ModeloBase):
+    ESTATUS_COMPRA = [
+        ('PENDIENTE', 'Pendiente de Aprobación'),
+        ('APROBADO', 'Aprobado'),
+        ('RECHAZADO', 'Rechazado'),
+    ]
+    estatus = models.CharField(max_length=20, choices=ESTATUS_COMPRA, default='PENDIENTE')
     material = models.ForeignKey(Material, on_delete=models.CASCADE)
     cantidad = models.DecimalField(max_digits=10, decimal_places=2)
     proveedor = models.CharField(max_length=150, blank=True, null=True, help_text="Nombre de la empresa o proveedor")
