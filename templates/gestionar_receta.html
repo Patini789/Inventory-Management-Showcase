@@ -52,6 +52,39 @@
         </div>
 
         {% if rol == 'Jefe' %}
+        
+        <div class="card shadow-sm border-success-subtle mb-4">
+            <div class="card-header bg-success-subtle text-success-emphasis fw-semibold">
+                <i class="bi bi-tags me-1"></i> Precios de Venta del Producto
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{% url 'actualizar_precios_producto' producto.id %}">
+                    {% csrf_token %}
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Precio Menudeo</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">$</span>
+                                <input type="number" step="0.01" name="precio_menudeo" class="form-control fw-bold" value="{{ producto.precio_menudeo }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Precio Mayoreo</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light">$</span>
+                                <input type="number" step="0.01" name="precio_mayoreo" class="form-control fw-bold" value="{{ producto.precio_mayoreo }}" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="submit" class="btn btn-success w-100 fw-medium">
+                                <i class="bi bi-floppy me-1"></i> Actualizar Precios
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
         <div class="card shadow-sm border-primary-subtle mb-4">
             <div class="card-header bg-primary-subtle text-primary-emphasis fw-semibold">
                 <i class="bi bi-plus-circle me-1"></i> Añadir Material a la Receta
@@ -91,7 +124,8 @@
                             <th class="text-center">Cantidad Usada</th>
                             {% if rol == 'Jefe' %}
                                 <th class="text-end px-4">Costo Parcial (Hoy)</th>
-                                <th class="text-center" width="80">Quitar</th> {% endif %}
+                                <th class="text-center" width="80">Quitar</th> 
+                            {% endif %}
                         </tr>
                     </thead>
                     <tbody>

@@ -1,11 +1,11 @@
 # inventario/views.py
 from django.shortcuts import redirect, get_object_or_404, render
-from inventario.models import Material, Orden, Producto, Iconos, PedidoMaterial, Receta
+from inventario.models import Material, Orden, Producto, Iconos, PedidoMaterial, Receta, DetalleOrden
 from django.db.models import F
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from django.utils import timezone
-
+from django.db.models import Q
 """
 TODO se necesita que todo lo que se pida lleve el nombre del usuario que lo hizo, para tener un mejor control de quién hizo qué. 
 Esto se puede hacer con request.user.username y guardarlo en un campo adicional en cada modelo 
@@ -21,7 +21,7 @@ def es_almacen(user):
     return es_jefe(user) or user.groups.filter(name='Almacen').exists()
 
 def es_ventas(user):
-    return es_jefe(user) or user.groups.filter(name='Vendedoras').exists()
+    return user.is_superuser or user.groups.filter(name='Jefe').exists() or user.groups.filter(name='Vendedoras').exists()
 
 @user_passes_test(es_jefe)
 def crear_producto(request):
@@ -131,6 +131,30 @@ def gestionar_precios(request):
     # Si es GET, mostramos la lista de materiales
     materiales = Material.objects.filter(activo=True).order_by('nombre')
     return render(request, 'gestionar_precios.html', {'materiales': materiales, 'rol': 'Jefe'})
+# ==========================================
+# ACTUALIZAR PRECIOS DEL PRODUCTO (Solo Jefe)
+# ==========================================
+@user_passes_test(es_jefe)
+def actualizar_precios_producto(request, producto_id):
+    if request.method == 'POST':
+        producto = get_object_or_404(Producto, id=producto_id)
+        try:
+            nuevo_menudeo = float(request.POST.get('precio_menudeo'))
+            nuevo_mayoreo = float(request.POST.get('precio_mayoreo'))
+            
+            # Verificamos si realmente cambiaron para no hacer queries innecesarios
+            if producto.precio_menudeo != nuevo_menudeo or producto.precio_mayoreo != nuevo_mayoreo:
+                producto.precio_menudeo = nuevo_menudeo
+                producto.precio_mayoreo = nuevo_mayoreo
+                producto.modificado_por = request.user # Guardamos en la auditoría
+                producto.save()
+                messages.success(request, f'Los precios de "{producto.nombre}" fueron actualizados.')
+            else:
+                messages.info(request, 'No se hicieron cambios en los precios.')
+        except (ValueError, TypeError):
+            messages.error(request, 'Por favor, ingresa valores numéricos válidos.')
+            
+    return redirect('gestionar_receta', producto_id=producto_id)
 
 @user_passes_test(es_jefe)
 def cancelar_orden(request, orden_id):
@@ -214,12 +238,23 @@ def gestionar_receta(request, producto_id):
         
         if material_id and cantidad:
             material = get_object_or_404(Material, id=material_id)
-            # Evitamos duplicados usando get_or_create
-            Receta.objects.get_or_create(
+            
+            # SOLUCIÓN AL BUG: Usamos update_or_create y forzamos activo=True
+            ingrediente, creado = Receta.objects.update_or_create(
                 producto=producto,
                 material=material,
-                defaults={'cantidad_usada': cantidad}
+                defaults={
+                    'cantidad_usada': cantidad,
+                    'activo': True,  # ¡Revivimos el registro si estaba oculto!
+                    'modificado_por': request.user
+                }
             )
+            
+            # Si es totalmente nuevo, le registramos quién lo creó
+            if creado:
+                ingrediente.creado_por = request.user
+                ingrediente.save()
+
             messages.success(request, f'{material.nombre} agregado a la receta.')
             return redirect('gestionar_receta', producto_id=producto.id)
 
@@ -371,8 +406,23 @@ def lista_ordenes_view(request):
         estatus__in=['ENTREGADO', 'CANCELADO']
     ).filter(activo=True).order_by('fecha_venta')
     
+    query = request.GET.get('q')
+    if query:
+        if query.isdigit():
+            ordenes_activas = ordenes_activas.filter(
+                Q(id=query) | Q(folio_cliente__icontains=query) | Q(cliente__icontains=query)
+            )
+        else:
+            ordenes_activas = ordenes_activas.filter(
+                Q(folio_cliente__icontains=query) | Q(cliente__icontains=query)
+            )
+
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
-    return render(request, 'ordenes.html', {'ordenes_activas': ordenes_activas, 'rol': rol_actual})
+    return render(request, 'ordenes.html', {
+        'ordenes_activas': ordenes_activas, 
+        'rol': rol_actual,
+        'query': query
+    })
 
 @user_passes_test(es_almacen)
 def llegadas_material_view(request):
@@ -403,22 +453,25 @@ def solicitar_material(request):
         material_id = request.POST.get('material')
         cantidad = request.POST.get('cantidad')
         proveedor = request.POST.get('proveedor')
+        folio_proveedor = request.POST.get('folio_proveedor')
         fecha = request.POST.get('fecha_esperada')
         notas = request.POST.get('notas', '')
 
         # Validación básica de campos obligatorios
         if material_id and cantidad and fecha:
-            PedidoMaterial.objects.create(
+            # ¡AQUÍ ESTÁ EL CAMBIO! Asignamos la creación a la variable "nuevo_pedido"
+            nuevo_pedido = PedidoMaterial.objects.create(
                 material_id=material_id,
                 cantidad=cantidad,
                 proveedor=proveedor,
+                folio_proveedor=folio_proveedor,
                 fecha_esperada=fecha,
                 notas=notas,
-                creado_por=request.user,# Para logs
-                modificado_por=request.user#
+                creado_por=request.user,    # Para logs
+                modificado_por=request.user #
             )
-            messages.success(request, f"Se ha registrado el pedido de material correctamente.")
-            return redirect('llegadas_material') # Redirige a la vista de llegadas pendientes
+            messages.success(request, f"Pedido de material registrado con Folio #{nuevo_pedido.id}.")
+            return redirect('llegadas_material')
         else:
             messages.error(request, "Por favor, rellena los campos obligatorios (Material, Cantidad y Fecha).")
 
@@ -433,18 +486,85 @@ def historial_pedidos_material(request):
     """
     Muestra el historial de materiales que ya fueron recibidos en bodega.
     """
-    # Filtramos solo los pedidos que ya fueron marcados como 'recibido' 
     pedidos = PedidoMaterial.objects.filter(
         recibido=True, 
         activo=True
-    ).order_by('-fecha_modificacion') # Los más recientes primero
+    ).order_by('-fecha_modificacion')
     
-    # Filtros opcionales por proveedor desde la URL
-    proveedor_query = request.GET.get('proveedor')
-    if proveedor_query:
-        pedidos = pedidos.filter(proveedor__icontains=proveedor_query)
+    # Recogemos los datos del buscador
+    query = request.GET.get('q')
+    fecha_inicio = request.GET.get('fecha_inicio')
+    fecha_fin = request.GET.get('fecha_fin')
+
+    # Filtro por texto (Folio del Taller, Folio del Proveedor o Nombre del Proveedor)
+    if query:
+        if query.isdigit():
+            pedidos = pedidos.filter(
+                Q(id=query) | 
+                Q(folio_proveedor__icontains=query) | 
+                Q(proveedor__icontains=query)
+            )
+        else:
+            pedidos = pedidos.filter(
+                Q(folio_proveedor__icontains=query) | 
+                Q(proveedor__icontains=query)
+            )
+            
+    # Filtro por fechas (basado en la fecha en que se recibió el material)
+    if fecha_inicio and fecha_fin:
+        pedidos = pedidos.filter(fecha_modificacion__date__range=[fecha_inicio, fecha_fin])
         
     return render(request, 'historial_pedidos_material.html', {
         'pedidos': pedidos,
-        'rol': 'Jefe' if es_jefe(request.user) else 'Almacen'
+        'rol': 'Jefe' if es_jefe(request.user) else 'Almacen',
+        'query': query,
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin
     })
+# ==========================================
+# CREAR NUEVA VENTA (Vendedoras y Jefe)
+# ==========================================
+@user_passes_test(es_ventas)
+def crear_venta(request):
+    if request.method == 'POST':
+        # 1. Recogemos los datos generales de la orden
+        cliente = request.POST.get('cliente')
+        folio_cliente = request.POST.get('folio_cliente')
+        tipo_venta = request.POST.get('tipo_venta')
+        notas = request.POST.get('notas', '')
+        
+        # 2. Recogemos el producto que eligió
+        producto_id = request.POST.get('producto_id')
+        cantidad = request.POST.get('cantidad')
+
+        if cliente and producto_id and cantidad:
+            # A) Creamos la "Cabecera" de la Orden
+            nueva_orden = Orden.objects.create(
+                vendedor=request.user,
+                cliente=cliente,
+                folio_cliente=folio_cliente,
+                tipo_venta=tipo_venta,
+                notas=notas,
+                creado_por=request.user,
+                modificado_por=request.user
+            )
+            
+            # B) Creamos el "Detalle" (Aquí el modelo congela el precio automáticamente)
+            producto = get_object_or_404(Producto, id=producto_id)
+            DetalleOrden.objects.create(
+                orden=nueva_orden,
+                producto=producto,
+                cantidad=cantidad,
+                creado_por=request.user,
+                modificado_por=request.user
+            )
+            
+            messages.success(request, f'¡Venta registrada exitosamente! El folio interno del taller es #{nueva_orden.id}.')
+            return redirect('home')
+        else:
+            messages.error(request, 'Por favor, completa los campos obligatorios (Cliente, Producto y Cantidad).')
+
+    productos = Producto.objects.filter(activo=True).order_by('nombre')
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Vendedoras'
+    
+    return render(request, 'crear_venta.html', {'productos': productos, 'rol': rol_actual})

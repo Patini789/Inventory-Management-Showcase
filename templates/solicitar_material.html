@@ -34,34 +34,44 @@
                         <form method="POST">
                             {% csrf_token %}
                             <div class="mb-3">
-                                <label class="form-label fw-semibold">Material a Solicitar</label>
-                                <select name="material" class="form-select shadow-sm" required>
+                                <label class="form-label fw-semibold text-dark">Material a Solicitar</label>
+                                <select name="material" class="form-select bg-light" required>
                                     <option value="" selected disabled>Selecciona un insumo...</option>
                                     {% for m in materiales %}
-                                    <option value="{{ m.id }}">{{ m.nombre }} (Actual: {{ m.stock_actual }} {{ m.get_unidad_medida_display }})</option>
+                                    <option value="{{ m.id }}">{{ m.nombre }} (Físico: {{ m.stock_actual }} {{ m.get_unidad_medida_display }})</option>
                                     {% endfor %}
                                 </select>
                             </div>
+                            
                             <div class="row">
                                 <div class="col-md-6 mb-3">
-                                    <label class="form-label fw-semibold">Cantidad</label>
-                                    <input type="number" step="0.01" name="cantidad" class="form-control shadow-sm" placeholder="0.00" required>
+                                    <label class="form-label fw-semibold text-dark">Cantidad a Pedir</label>
+                                    <input type="number" step="0.01" name="cantidad" class="form-control bg-light" placeholder="0.00" required>
                                 </div>
                                 <div class="col-md-6 mb-3">
-                                    <label class="form-label fw-semibold">Fecha Esperada</label>
-                                    <input type="date" name="fecha_esperada" class="form-control shadow-sm" required>
+                                    <label class="form-label fw-semibold text-dark">Fecha Esperada</label>
+                                    <input type="date" name="fecha_esperada" class="form-control bg-light" required>
                                 </div>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Proveedor sugerido</label>
-                                <input type="text" name="proveedor" class="form-control shadow-sm" placeholder="Ej: Maderería El Pino">
+                            
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold text-dark">Proveedor Sugerido</label>
+                                    <input type="text" name="proveedor" class="form-control bg-light" placeholder="Ej: Aceros y Perfiles SA">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold text-dark">Folio Proveedor (Cotización)</label>
+                                    <input type="text" name="folio_proveedor" class="form-control bg-light" placeholder="Ej: COT-8892">
+                                </div>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold">Notas adicionales</label>
-                                <textarea name="notes" class="form-control shadow-sm" rows="3" placeholder="Detalles sobre color, calidad o urgencia..."></textarea>
+
+                            <div class="mb-4">
+                                <label class="form-label fw-semibold text-dark">Notas adicionales</label>
+                                <textarea name="notas" class="form-control bg-light" rows="3" placeholder="Detalles sobre urgencia, calidad solicitada o indicaciones para el chofer..."></textarea>
                             </div>
-                            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
-                                <i class="bi bi-send-check me-2"></i>Registrar Pedido de Material
+                            
+                            <button type="submit" class="btn btn-primary w-100 py-3 fw-bold shadow-sm d-flex justify-content-center align-items-center">
+                                <i class="bi bi-send-check me-2 fs-5"></i> Emitir Orden de Compra
                             </button>
                         </form>
                     </div>

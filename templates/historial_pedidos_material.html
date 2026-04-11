@@ -11,6 +11,18 @@
         body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
         .navbar-brand { font-weight: 600; letter-spacing: -0.5px; }
         .card { border: none; border-radius: 16px; }
+        
+        /* Estilos para el buscador */
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            padding: 0.6rem 0.8rem;
+        }
+        .form-control:focus, .form-select:focus {
+            box-shadow: 0 0 0 0.25rem rgba(33, 37, 41, 0.15); /* Sombra oscura para que combine */
+            border-color: #adb5bd;
+            background-color: #fff !important;
+        }
     </style>
 </head>
 <body>
@@ -36,6 +48,38 @@
             </div>
         </div>
 
+        <div class="card shadow-sm mb-4">
+            <div class="card-body bg-white p-4">
+                <form method="GET" class="row g-3 align-items-end">
+                    
+                    <div class="col-md-4">
+                        <label class="form-label small fw-medium"><i class="bi bi-search me-1"></i>Folio o Proveedor</label>
+                        <input type="text" name="q" class="form-control bg-light" placeholder="OC-123 o Empresa SA..." value="{{ query|default:'' }}">
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label small fw-medium"><i class="bi bi-calendar-event me-1"></i>Recibido desde</label>
+                        <input type="date" name="fecha_inicio" class="form-control bg-light text-muted" value="{{ fecha_inicio|default:'' }}">
+                    </div>
+                    
+                    <div class="col-md-3">
+                        <label class="form-label small fw-medium"><i class="bi bi-calendar-event me-1"></i>Recibido hasta</label>
+                        <input type="date" name="fecha_fin" class="form-control bg-light text-muted" value="{{ fecha_fin|default:'' }}">
+                    </div>
+
+                    <div class="col-md-2 d-flex gap-2">
+                        <button type="submit" class="btn btn-dark w-100 d-flex justify-content-center align-items-center shadow-sm" title="Buscar">
+                            <i class="bi bi-search me-2"></i> Buscar
+                        </button>
+                        <a href="{% url 'historial_pedidos_material' %}" class="btn btn-light border d-flex justify-content-center align-items-center text-secondary" title="Limpiar filtros">
+                            <i class="bi bi-eraser"></i>
+                        </a>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+
         <div class="card shadow-sm">
             <div class="card-body p-0 table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -50,8 +94,13 @@
                         {% for pedido in pedidos %}
                         <tr>
                             <td class="ps-4">
-                                <div class="fw-semibold text-dark">Folio #{{ pedido.id }}</div>
-                                <div class="text-secondary">{{ pedido.cantidad }} {{ pedido.material.unidad_medida }} de {{ pedido.material.nombre }}</div>
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <div class="fw-bold text-dark">OC-{{ pedido.id }}</div>
+                                    {% if pedido.folio_proveedor %}
+                                        <span class="badge bg-light text-secondary border">Ref: {{ pedido.folio_proveedor }}</span>
+                                    {% endif %}
+                                </div>
+                                <div class="text-secondary fw-medium">{{ pedido.cantidad }} {{ pedido.material.get_unidad_medida_display }} de {{ pedido.material.nombre }}</div>
                             </td>
                             <td>
                                 <div class="fw-medium text-dark"><i class="bi bi-building me-1 text-muted"></i> {{ pedido.proveedor|default:"No especificado" }}</div>
@@ -65,7 +114,7 @@
                                         <div class="modal-dialog modal-dialog-centered">
                                             <div class="modal-content">
                                                 <div class="modal-header bg-light">
-                                                    <h5 class="modal-title fw-bold">Notas de Compra (Folio #{{ pedido.id }})</h5>
+                                                    <h5 class="modal-title fw-bold">Notas de Compra (Folio OC-{{ pedido.id }})</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                                 </div>
                                                 <div class="modal-body text-wrap text-break">
@@ -94,9 +143,15 @@
                         <tr>
                             <td colspan="3" class="text-center py-5">
                                 <div class="text-muted">
-                                    <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
-                                    <h6 class="fw-semibold">No hay historial</h6>
-                                    <p class="small mb-0">Aún no se ha recibido ningún pedido de proveedores.</p>
+                                    {% if query or fecha_inicio or fecha_fin %}
+                                        <i class="bi bi-search fs-1 d-block mb-3 opacity-50"></i>
+                                        <h6 class="fw-semibold">No hay coincidencias</h6>
+                                        <p class="small mb-0">No se encontraron folios con esos filtros.</p>
+                                    {% else %}
+                                        <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                                        <h6 class="fw-semibold">No hay historial</h6>
+                                        <p class="small mb-0">Aún no se ha recibido ningún pedido de proveedores.</p>
+                                    {% endif %}
                                 </div>
                             </td>
                         </tr>

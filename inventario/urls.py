@@ -17,6 +17,7 @@ urlpatterns = [
     path('orden/avanzar/<int:orden_id>/', views.avanzar_estatus_orden, name='avanzar_orden'),
     path('orden/retroceder/<int:orden_id>/', views.retroceder_estatus_orden, name='retroceder_orden'),
     path('orden/historial/', views.historial_ordenes, name='historial_ordenes'),
+    path('ventas/nueva/', views.crear_venta, name='crear_venta'),
 
     # --- MATERIALES / INVENTARIO ---
     path('material/recibir/<int:pedido_id>/', views.recibir_pedido_material, name='recibir_pedido_material'),
@@ -32,4 +33,5 @@ urlpatterns = [
     path('material/alertas/', views.alertas_material_view, name='alertas_material'),
     path('material/stock/ajustar/<int:material_id>/', views.actualizar_stock_material, name='actualizar_stock_material'),
     path('material/precios/', views.gestionar_precios, name='gestionar_precios'),
+    path('producto/precios/actualizar/<int:producto_id>/', views.actualizar_precios_producto, name='actualizar_precios_producto'),
 ]

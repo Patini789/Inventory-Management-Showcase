@@ -161,7 +161,7 @@ class Orden(ModeloBase):
     fecha_venta = models.DateTimeField(auto_now_add=True)
     tipo_venta = models.CharField(max_length=10, choices=TIPO_PRECIO, default='MENUDEO')
     estatus = models.CharField(max_length=20, choices=ESTATUS_CHOICES, default='PENDIENTE')
-    
+    folio_cliente = models.CharField(max_length=50, blank=True, null=True, help_text="Folio o número de orden interno del cliente")
     notas = models.TextField(blank=True, null=True, help_text="Instrucciones especiales, color, o detalles del cliente")
     
     # Asignación de equipo responsable de esta orden
@@ -236,9 +236,10 @@ class PedidoMaterial(ModeloBase):
     material = models.ForeignKey(Material, on_delete=models.CASCADE)
     cantidad = models.DecimalField(max_digits=10, decimal_places=2)
     proveedor = models.CharField(max_length=150, blank=True, null=True, help_text="Nombre de la empresa o proveedor")
+    folio_proveedor = models.CharField(max_length=50, blank=True, null=True)
     fecha_esperada = models.DateField(help_text="¿Cuándo llega el material?")
     recibido = models.BooleanField(default=False)
-    notas = models.CharField(max_length=255, blank=True)
+    notas = models.TextField(blank=True, null=True)
 
     def save(self, *args, **kwargs):
         # LÓGICA DE ACTUALIZACIÓN AUTOMÁTICA DE STOCK
