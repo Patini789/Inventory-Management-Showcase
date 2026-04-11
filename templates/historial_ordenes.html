@@ -141,30 +141,40 @@
                                 <span class="fw-semibold text-dark">#{{ orden.id }}</span>
                             </td>
                             <td>
-                                <div class="fw-medium text-dark">{{ orden.cliente }}</div>
+                                <div class="fw-bold text-dark mb-1">{{ orden.cliente }}</div>
 
-                                    {% if orden.notas %}
-                                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-info mt-1" data-bs-toggle="modal" data-bs-target="#modalHistOrden{{ orden.id }}">
-                                            <i class="bi bi-card-text"></i> Ver notas
-                                        </button>
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    {% for detalle in orden.detalles.all %}
+                                        <span class="badge bg-light text-secondary border border-secondary-subtle fw-normal" style="font-size: 0.8rem;">
+                                            <strong class="text-dark">{{ detalle.cantidad }}x</strong> {{ detalle.producto.nombre }}
+                                        </span>
+                                    {% empty %}
+                                        <span class="text-muted small">Sin productos registrados</span>
+                                    {% endfor %}
+                                </div>
 
-                                        <div class="modal fade" id="modalHistOrden{{ orden.id }}" tabindex="-1" aria-hidden="true">
-                                            <div class="modal-dialog modal-dialog-centered">
-                                                <div class="modal-content">
-                                                    <div class="modal-header bg-light">
-                                                        <h5 class="modal-title fw-bold">Notas del Pedido #{{ orden.id }}</h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                    </div>
-                                                    <div class="modal-body text-wrap text-break">
-                                                        {{ orden.notas|linebreaks }}
-                                                    </div>
+                                {% if orden.notas %}
+                                    <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-info mt-1" data-bs-toggle="modal" data-bs-target="#modalHistOrden{{ orden.id }}">
+                                        <i class="bi bi-card-text"></i> Ver notas
+                                    </button>
+
+                                    <div class="modal fade" id="modalHistOrden{{ orden.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content">
+                                                <div class="modal-header bg-light">
+                                                    <h5 class="modal-title fw-bold">Notas del Pedido #{{ orden.id }}</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                </div>
+                                                <div class="modal-body text-wrap text-break">
+                                                    {{ orden.notas|linebreaks }}
                                                 </div>
                                             </div>
                                         </div>
-                                    {% endif %}
+                                    </div>
+                                {% endif %}
                                 
                                 {% if rol == 'Jefe' %}
-                                <div class="text-muted small mt-1" style="font-size: 0.75rem;">
+                                <div class="text-muted small mt-2 pt-2 border-top border-light" style="font-size: 0.75rem;">
                                     <div><i class="bi bi-person-plus me-1"></i> Creada por: <strong>{{ orden.creado_por.username|default:"Sistema" }}</strong></div>
                                     <div><i class="bi bi-person-gear me-1"></i> Cerrada por: <strong>{{ orden.modificado_por.username|default:"Sistema" }}</strong></div>
                                 </div>
