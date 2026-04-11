@@ -26,7 +26,9 @@ SECRET_KEY = 'REDACTED_HISTORICAL_SECRETp'
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+#Esto solo es para la presentación, en producción se deben configurar los hosts permitidos
+ALLOWED_HOSTS = ['*']
+CSRF_TRUSTED_ORIGINS = ['https://*.github.dev', 'https://*.app.github.dev']
 
 
 # Application definition
