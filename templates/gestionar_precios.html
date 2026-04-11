@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Actualizar Precios - Sistema Taller</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .navbar-brand { font-weight: 600; letter-spacing: -0.5px; }
+        .card { border: none; border-radius: 16px; }
+        
+        /* Ajuste para que el botón de refrescar se vea integrado */
+        .btn-refresh {
+            border-color: #dee2e6;
+            background-color: #f8f9fa;
+        }
+        .btn-refresh:hover {
+            background-color: #e9ecef;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg bg-white shadow-sm mb-4 py-3">
+        <div class="container">
+            <span class="navbar-brand text-dark">
+                <i class="bi bi-currency-dollar text-success me-2"></i>Sistema Taller <span class="text-muted fw-normal ms-1">| {{ rol }}</span>
+            </span>
+            <a href="{% url 'inventario_print' %}" class="btn btn-light border btn-sm px-3 rounded-pill d-flex align-items-center text-secondary">
+                <i class="bi bi-arrow-left me-1"></i> Cancelar
+            </a>
+        </div>
+    </nav>
+
+    <div class="container pb-5">
+        <div class="d-flex align-items-center mb-4 mt-2">
+            <div class="bg-success-subtle text-success p-3 rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 50px; height: 50px;">
+                <i class="bi bi-cash-coin fs-4"></i>
+            </div>
+            <div>
+                <h3 class="mb-0 fw-bold text-dark">Actualización de Precios</h3>
+                <p class="text-muted small mb-0">Modifica el costo de compra de tus materiales. Las órdenes pasadas no se verán afectadas.</p>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0 table-responsive">
+                <form action="{% url 'gestionar_precios' %}" method="POST" id="formPrecios">
+                    {% csrf_token %}
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="ps-4">Material</th>
+                                <th>Unidad de Medida</th>
+                                <th class="text-end px-4" width="300">Nuevo Precio de Costo ($)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for material in materiales %}
+                                <tr>
+                                    <td class="ps-4 fw-medium text-dark">{{ material.nombre }}</td>
+                                    <td class="text-muted">{{ material.get_unidad_medida_display }}</td>
+                                    <td class="px-4 text-end">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text bg-light text-secondary border-end-0">$</span>
+                                            
+                                            <input type="number" step="0.01" name="precio_{{ material.id }}" id="input_precio_{{ material.id }}" class="form-control text-end fw-semibold" placeholder="{{ material.precio_costo }}">
+                                            
+                                            <button class="btn btn-refresh text-secondary" type="button" onclick="document.getElementById('input_precio_{{ material.id }}').value = ''" title="Deshacer cambio y dejar precio actual">
+                                                <i class="bi bi-arrow-counterclockwise"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="3" class="text-center py-4 text-muted">No hay materiales registrados.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    
+                    <div class="p-4 bg-light border-top text-end">
+                        <button type="button" class="btn btn-success px-5 fw-bold shadow-sm d-flex align-items-center d-inline-flex" data-bs-toggle="modal" data-bs-target="#modalConfirmarGuardado">
+                            <i class="bi bi-floppy me-2"></i> Guardar Modificaciones
+                        </button>
+                    </div>
+
+                    <div class="modal fade" id="modalConfirmarGuardado" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered modal-sm">
+                            <div class="modal-content border-0 shadow">
+                                <div class="modal-header bg-success text-white">
+                                    <h6 class="modal-title fw-bold mb-0">Confirmar Cambios</h6>
+                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body text-start text-dark text-wrap">
+                                    ¿Estás seguro de que deseas actualizar los precios ingresados?<br><br>
+                                    <small class="text-muted">Los campos que dejaste en blanco conservarán su precio actual.</small>
+                                </div>
+                                <div class="modal-footer p-2 bg-light d-flex justify-content-between">
+                                    <button type="button" class="btn btn-light btn-sm border px-3" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn btn-success btn-sm px-4 fw-medium">Sí, guardar</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

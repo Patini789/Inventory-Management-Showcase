@@ -102,6 +102,36 @@ def actualizar_stock_material(request, material_id):
 
     return redirect('inventario_print')
 
+# ==========================================
+# GESTIONAR PRECIOS DE MATERIALES (Solo Jefe)
+# ==========================================
+@user_passes_test(es_jefe)
+def gestionar_precios(request):
+    if request.method == 'POST':
+        # Recorremos todos los datos que llegaron del formulario
+        for clave, valor in request.POST.items():
+            # Buscamos los inputs que nombramos como "precio_1", "precio_2", etc.
+            if clave.startswith('precio_'):
+                material_id = clave.split('_')[1] # Extraemos el ID del material
+                try:
+                    material = Material.objects.get(id=material_id)
+                    nuevo_precio = float(valor)
+                    
+                    # Solo guardamos si el precio realmente cambió para ahorrar recursos
+                    if material.precio_costo != nuevo_precio:
+                        material.precio_costo = nuevo_precio
+                        material.modificado_por = request.user
+                        material.save()
+                except (Material.DoesNotExist, ValueError):
+                    continue # Si hay un error con un material, lo salta y sigue con el resto
+                    
+        messages.success(request, 'Los precios de los materiales han sido actualizados.')
+        return redirect('inventario_print')
+
+    # Si es GET, mostramos la lista de materiales
+    materiales = Material.objects.filter(activo=True).order_by('nombre')
+    return render(request, 'gestionar_precios.html', {'materiales': materiales, 'rol': 'Jefe'})
+
 @user_passes_test(es_jefe)
 def cancelar_orden(request, orden_id):
     if request.method == 'POST':
