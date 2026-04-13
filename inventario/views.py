@@ -500,8 +500,7 @@ def historial_ordenes(request):
     fecha_inicio = request.GET.get('fecha_inicio')
     fecha_fin = request.GET.get('fecha_fin')
 
-    # MAGIA: Si el usuario recién entra (no hay filtros), ponemos el mes actual por defecto
-    if not any([folio, cliente, estatus_filtro, fecha_inicio, fecha_fin]):
+    if not request.GET:
         hoy = timezone.now().date()
         fecha_inicio = hoy.replace(day=1).strftime('%Y-%m-%d')
         ultimo_dia = calendar.monthrange(hoy.year, hoy.month)[1]
@@ -520,7 +519,7 @@ def historial_ordenes(request):
     if estatus_filtro:
         ordenes = ordenes.filter(estatus=estatus_filtro)
         
-    if fecha_inicio and fecha_fin:
+    if fecha_inicio and fecha_fin and not folio:
         ordenes = ordenes.filter(fecha_venta__date__range=[fecha_inicio, fecha_fin])
 
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
@@ -535,8 +534,6 @@ def historial_ordenes(request):
         'opciones_estatus': ['ENTREGADO', 'CANCELADO'],
         'rol': rol_actual,
         'total_dinero': total_dinero,
-        
-        # Enviamos esto al HTML para que la barra de búsqueda no se borre al buscar
         'folio_query': folio,
         'cliente_query': cliente,
         'fecha_inicio': fecha_inicio,
