@@ -13,42 +13,20 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
 
     <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f8f9fa;
-        }
-        .navbar-brand {
-            font-weight: 600;
-            letter-spacing: -0.5px;
-        }
-        .card {
-            border: none;
-            border-radius: 16px;
-        }
-        .form-control, .form-select {
-            border-radius: 8px;
-            border: 1px solid #dee2e6;
-            padding: 0.6rem 0.8rem;
-        }
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+        .navbar-brand { font-weight: 600; letter-spacing: -0.5px; }
+        .card { border: none; border-radius: 16px; }
+        .form-control, .form-select { border-radius: 8px; border: 1px solid #dee2e6; padding: 0.6rem 0.8rem; }
         .form-control:focus, .form-select:focus {
             box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
             border-color: #86b7fe;
             background-color: #fff !important;
         }
-        .form-label {
-            color: #495057;
-            margin-bottom: 0.25rem;
-        }
-        .table > :not(caption) > * > * {
-            padding: 1rem 0.75rem;
-        }
+        .form-label { color: #495057; margin-bottom: 0.25rem; }
+        .table > :not(caption) > * > * { padding: 1rem 0.75rem; }
         .table thead th {
-            font-weight: 600;
-            color: #6c757d;
-            text-transform: uppercase;
-            font-size: 0.8rem;
-            letter-spacing: 0.5px;
-            border-bottom: 2px solid #e9ecef;
+            font-weight: 600; color: #6c757d; text-transform: uppercase;
+            font-size: 0.8rem; letter-spacing: 0.5px; border-bottom: 2px solid #e9ecef;
         }
     </style>
 </head>
@@ -81,13 +59,13 @@
                 <form method="GET" class="row g-3 align-items-end">
                     
                     <div class="col-md-2">
-                        <label class="form-label small fw-medium"><i class="bi bi-hash me-1"></i>Folio</label>
-                        <input type="number" name="folio" class="form-control bg-light" placeholder="ID #" value="{{ request.GET.folio }}">
+                        <label class="form-label small fw-medium"><i class="bi bi-hash me-1"></i>Folio Cliente</label>
+                        <input type="text" name="folio" class="form-control bg-light" placeholder="ID o Folio..." value="{{ folio_query|default:'' }}">
                     </div>
 
                     <div class="col-md-3">
                         <label class="form-label small fw-medium"><i class="bi bi-person me-1"></i>Cliente</label>
-                        <input type="text" name="cliente" class="form-control bg-light" placeholder="Nombre del cliente..." value="{{ request.GET.cliente }}">
+                        <input type="text" name="cliente" class="form-control bg-light" placeholder="Nombre del cliente..." value="{{ cliente_query|default:'' }}">
                     </div>
 
                     <div class="col-md-2">
@@ -102,12 +80,12 @@
 
                     <div class="col-md-2">
                         <label class="form-label small fw-medium"><i class="bi bi-calendar-event me-1"></i>Desde</label>
-                        <input type="date" name="fecha_inicio" class="form-control bg-light text-muted" value="{{ request.GET.fecha_inicio }}">
+                        <input type="date" name="fecha_inicio" class="form-control bg-light text-muted" value="{{ fecha_inicio|default:'' }}">
                     </div>
                     
                     <div class="col-md-2">
                         <label class="form-label small fw-medium"><i class="bi bi-calendar-event me-1"></i>Hasta</label>
-                        <input type="date" name="fecha_fin" class="form-control bg-light text-muted" value="{{ request.GET.fecha_fin }}">
+                        <input type="date" name="fecha_fin" class="form-control bg-light text-muted" value="{{ fecha_fin|default:'' }}">
                     </div>
 
                     <div class="col-md-1 d-flex gap-2">
@@ -123,6 +101,32 @@
             </div>
         </div>
 
+        {% if rol == 'Jefe' %}
+        <div class="card border-success-subtle shadow-sm mb-4">
+            <div class="card-body d-flex align-items-center justify-content-between p-3">
+                <div class="d-flex align-items-center">
+                    <div class="bg-success-subtle text-success p-2 rounded-circle me-3">
+                        <i class="bi bi-piggy-bank fs-4"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-0 fw-bold text-dark">Resumen de Ventas Generadas</h6>
+                        <p class="mb-0 small text-muted">Suma total de órdenes entregadas en este periodo.</p>
+                    </div>
+                </div>
+                <div>
+                    <button class="btn btn-outline-success btn-sm fw-medium rounded-pill shadow-sm px-3" type="button" data-bs-toggle="collapse" data-bs-target="#collapseDinero" aria-expanded="false" aria-controls="collapseDinero">
+                        <i class="bi bi-eye me-1"></i> Mostrar / Ocultar
+                    </button>
+                </div>
+            </div>
+            <div class="collapse" id="collapseDinero">
+                <div class="card-footer bg-success-subtle border-top-0 py-3 text-center rounded-bottom">
+                    <span class="fs-3 fw-bold text-success-emphasis">${{ total_dinero|floatformat:2 }}</span>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
         <div class="card shadow-sm">
             <div class="card-body p-0 table-responsive">
                 <table class="table table-hover align-middle mb-0">
@@ -132,13 +136,25 @@
                             <th>Cliente y Detalles</th>
                             <th>Fecha de Venta</th>
                             <th>Estatus Final</th>
+                            {% if rol == 'Jefe' %}
+                                <th class="text-end px-4">Monto Total</th>
+                            {% endif %}
                         </tr>
                     </thead>
                     <tbody>
                         {% for orden in ordenes %}
                         <tr>
                             <td class="ps-4">
-                                <span class="fw-semibold text-dark">#{{ orden.id }}</span>
+                                <div class="fw-bold text-dark fs-6">
+                                    {% if orden.folio_cliente %}
+                                        {{ orden.folio_cliente }}
+                                    {% else %}
+                                        #{{ orden.id }}
+                                    {% endif %}
+                                </div>
+                                {% if orden.folio_cliente %}
+                                    <div class="text-muted" style="font-size: 0.75rem;"><i class="bi bi-tag-fill me-1"></i>Taller: #{{ orden.id }}</div>
+                                {% endif %}
                             </td>
                             <td>
                                 <div class="fw-bold text-dark mb-1">{{ orden.cliente }}</div>
@@ -162,7 +178,7 @@
                                         <div class="modal-dialog modal-dialog-centered">
                                             <div class="modal-content">
                                                 <div class="modal-header bg-light">
-                                                    <h5 class="modal-title fw-bold">Notas del Pedido #{{ orden.id }}</h5>
+                                                    <h5 class="modal-title fw-bold">Notas del Pedido</h5>
                                                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                                 </div>
                                                 <div class="modal-body text-wrap text-break">
@@ -201,10 +217,21 @@
                                     </span>
                                 {% endif %}
                             </td>
+                            
+                            {% if rol == 'Jefe' %}
+                            <td class="text-end px-4">
+                                {% if orden.estatus == 'ENTREGADO' %}
+                                    <span class="fw-bold text-success">${{ orden.total_con_iva|floatformat:2 }}</span>
+                                {% else %}
+                                    <span class="text-muted text-decoration-line-through">${{ orden.total_con_iva|floatformat:2 }}</span>
+                                {% endif %}
+                            </td>
+                            {% endif %}
+                            
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="4" class="text-center py-5">
+                            <td colspan="{% if rol == 'Jefe' %}5{% else %}4{% endif %}" class="text-center py-5">
                                 <div class="text-muted">
                                     <i class="bi bi-search fs-1 d-block mb-3 text-secondary opacity-50"></i>
                                     <h6 class="fw-semibold">No se encontraron órdenes</h6>

@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.db.models import Q
 from decimal import Decimal, InvalidOperation
-
+import calendar
 """
 TODO se necesita que todo lo que se pida lleve el nombre del usuario que lo hizo, para tener un mejor control de quién hizo qué. 
 Esto se puede hacer con request.user.username y guardarlo en un campo adicional en cada modelo 
@@ -500,8 +500,19 @@ def historial_ordenes(request):
     fecha_inicio = request.GET.get('fecha_inicio')
     fecha_fin = request.GET.get('fecha_fin')
 
+    # MAGIA: Si el usuario recién entra (no hay filtros), ponemos el mes actual por defecto
+    if not any([folio, cliente, estatus_filtro, fecha_inicio, fecha_fin]):
+        hoy = timezone.now().date()
+        fecha_inicio = hoy.replace(day=1).strftime('%Y-%m-%d')
+        ultimo_dia = calendar.monthrange(hoy.year, hoy.month)[1]
+        fecha_fin = hoy.replace(day=ultimo_dia).strftime('%Y-%m-%d')
+
+    # Aplicamos los filtros
     if folio:
-        ordenes = ordenes.filter(id=folio)
+        if folio.isdigit():
+            ordenes = ordenes.filter(Q(id=folio) | Q(folio_cliente__icontains=folio))
+        else:
+            ordenes = ordenes.filter(folio_cliente__icontains=folio)
     
     if cliente:
         ordenes = ordenes.filter(cliente__icontains=cliente)
@@ -510,15 +521,26 @@ def historial_ordenes(request):
         ordenes = ordenes.filter(estatus=estatus_filtro)
         
     if fecha_inicio and fecha_fin:
-        # Filtramos por rango de fecha (asumiendo que fecha_venta es DateTime)
         ordenes = ordenes.filter(fecha_venta__date__range=[fecha_inicio, fecha_fin])
 
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
 
+    # --- CALCULAR TOTAL VENDIDO ---
+    total_dinero = 0
+    if rol_actual == 'Jefe':
+        total_dinero = sum(o.total_con_iva for o in ordenes if o.estatus == 'ENTREGADO')
+
     context = {
         'ordenes': ordenes,
         'opciones_estatus': ['ENTREGADO', 'CANCELADO'],
-        'rol': rol_actual 
+        'rol': rol_actual,
+        'total_dinero': total_dinero,
+        
+        # Enviamos esto al HTML para que la barra de búsqueda no se borre al buscar
+        'folio_query': folio,
+        'cliente_query': cliente,
+        'fecha_inicio': fecha_inicio,
+        'fecha_fin': fecha_fin
     }
     return render(request, 'historial_ordenes.html', context)
 

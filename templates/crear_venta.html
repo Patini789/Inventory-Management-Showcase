@@ -74,15 +74,7 @@
                                     <input type="number" name="cantidad" class="form-control" value="1" min="1" required>
                                 </div>
                                 
-                                <div class="col-12 mt-3">
-                                    <div class="form-check form-switch bg-light border rounded-3 p-3 d-flex align-items-center">
-                                        <input class="form-check-input ms-0 me-3 fs-4 mt-0 shadow-sm" type="checkbox" role="switch" name="tomar_exhibicion" id="switchExhibicion">
-                                        <label class="form-check-label" for="switchExhibicion">
-                                            <span class="fw-bold text-dark d-block">Vender de Exhibición (Entrega Inmediata)</span>
-                                            <span class="small text-muted">No manda orden al taller. Descuenta directo del stock ya fabricado en piso.</span>
-                                        </label>
-                                    </div>
-                                </div>
+                                
                             </div>
 
                             <div class="row g-3 mb-4">
@@ -93,11 +85,21 @@
                                         <option value="MAYOREO">Mayoreo</option>
                                     </select>
                                 </div>
+                                
                                 <div class="col-md-8">
                                     <label class="form-label fw-medium small">Notas (Opcional)</label>
                                     <textarea name="notas" class="form-control" rows="2" placeholder="Detalles o instrucciones adicionales..."></textarea>
                                 </div>
                             </div>
+                            <div class="col-12 mt-3">
+                                    <div class="form-check form-switch bg-light border rounded-3 p-3 d-flex align-items-center">
+                                        <input class="form-check-input ms-0 me-3 fs-4 mt-0 shadow-sm" type="checkbox" role="switch" name="tomar_exhibicion" id="switchExhibicion">
+                                        <label class="form-check-label" for="switchExhibicion">
+                                            <span class="fw-bold text-dark d-block">Vender de Exhibición (Entrega Inmediata)</span>
+                                            <span class="small text-muted">No manda orden al taller. Descuenta directo del stock ya fabricado en piso.</span>
+                                        </label>
+                                    </div>
+                                </div>
 
                             <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-5">
                                 <a href="{% url 'home' %}" class="btn btn-light border px-4 py-2 fw-medium text-secondary me-md-2">Cancelar</a>
