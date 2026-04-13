@@ -681,30 +681,57 @@ def historial_pedidos_material(request):
 @user_passes_test(es_ventas)
 def crear_venta(request):
     if request.method == 'POST':
-        # 1. Recogemos los datos generales de la orden
         cliente = request.POST.get('cliente')
         folio_cliente = request.POST.get('folio_cliente')
         tipo_venta = request.POST.get('tipo_venta')
         notas = request.POST.get('notas', '')
-        
-        # 2. Recogemos el producto que eligió
         producto_id = request.POST.get('producto_id')
-        cantidad = request.POST.get('cantidad')
+        cantidad = int(request.POST.get('cantidad', 1))
+        
+        # Leemos si el switch de exhibición está activado ('on' es lo que manda HTML)
+        tomar_exhibicion = request.POST.get('tomar_exhibicion') == 'on'
 
         if cliente and producto_id and cantidad:
-            # A) Creamos la "Cabecera" de la Orden
-            nueva_orden = Orden.objects.create(
-                vendedor=request.user,
-                cliente=cliente,
-                folio_cliente=folio_cliente,
-                tipo_venta=tipo_venta,
-                notas=notas,
-                creado_por=request.user,
-                modificado_por=request.user
-            )
-            
-            # B) Creamos el "Detalle" (Aquí el modelo congela el precio automáticamente)
             producto = get_object_or_404(Producto, id=producto_id)
+            
+            # --- RUTA 1: VENTA DE EXHIBICIÓN (Entrega inmediata) ---
+            if tomar_exhibicion:
+                if producto.stock_exhibicion < cantidad:
+                    messages.error(request, f'No puedes vender {cantidad}. Solo hay {producto.stock_exhibicion} de "{producto.nombre}" en exhibición.')
+                    return redirect('crear_venta')
+                
+                # Descontamos el carrito físico
+                producto.stock_exhibicion -= cantidad
+                producto.save()
+                
+                # Creamos la orden ya ENTREGADA
+                nueva_orden = Orden.objects.create(
+                    vendedor=request.user,
+                    cliente=cliente,
+                    folio_cliente=folio_cliente,
+                    tipo_venta=tipo_venta,
+                    notas=notas,
+                    estatus='ENTREGADO', # ¡Directo al historial!
+                    creado_por=request.user,
+                    modificado_por=request.user
+                )
+                mensaje_exito = f'¡Venta directa registrada! Carrito entregado de exhibición. Folio #{nueva_orden.id}.'
+
+            # --- RUTA 2: MANDAR AL TALLER (Bajo pedido) ---
+            else:
+                nueva_orden = Orden.objects.create(
+                    vendedor=request.user,
+                    cliente=cliente,
+                    folio_cliente=folio_cliente,
+                    tipo_venta=tipo_venta,
+                    notas=notas,
+                    estatus='PENDIENTE', # A la cola de trabajo
+                    creado_por=request.user,
+                    modificado_por=request.user
+                )
+                mensaje_exito = f'¡Venta registrada exitosamente! Mandada a Taller. Folio #{nueva_orden.id}.'
+
+            # Guardamos el detalle de la orden para cualquiera de las 2 rutas
             DetalleOrden.objects.create(
                 orden=nueva_orden,
                 producto=producto,
@@ -713,14 +740,13 @@ def crear_venta(request):
                 modificado_por=request.user
             )
             
-            messages.success(request, f'¡Venta registrada exitosamente! El folio interno del taller es #{nueva_orden.id}.')
+            messages.success(request, mensaje_exito)
             return redirect('home')
         else:
-            messages.error(request, 'Por favor, completa los campos obligatorios (Cliente, Producto y Cantidad).')
+            messages.error(request, 'Por favor, completa los campos obligatorios.')
 
     productos = Producto.objects.filter(activo=True).order_by('nombre')
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Vendedoras'
-    
     return render(request, 'crear_venta.html', {'productos': productos, 'rol': rol_actual})
 
 @user_passes_test(puede_ver_taller)
