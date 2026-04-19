@@ -37,4 +37,6 @@ urlpatterns = [
     path('material/pedido/<int:pedido_id>/aprobar/', views.aprobar_pedido, name='aprobar_pedido'),
     path('material/pedido/<int:pedido_id>/rechazar/', views.rechazar_pedido, name='rechazar_pedido'),
     path('producto/producir-stock/', views.producir_para_stock, name='producir_para_stock'),
+    path('material/prestar/', views.prestar_material, name='prestar_material'),
+    path('material/prestamos/historial/', views.historial_prestamos, name='historial_prestamos'),
 ]

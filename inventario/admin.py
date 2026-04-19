@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Material, PedidoMaterial, Producto, Receta, Orden, Iconos, Equipo, DetalleOrden
+from .models import Material, PedidoMaterial, Producto, PrestamoMaterial, Receta, Orden, Iconos, Equipo, DetalleOrden
 
 # 1. Definimos una clase BASE de auditoría
 class BaseAuditoriaAdmin(admin.ModelAdmin):
@@ -45,3 +45,4 @@ class MaterialAdmin(BaseAuditoriaAdmin):
 admin.site.register(Iconos)
 admin.site.register(Equipo)
 admin.site.register(Receta)
+admin.site.register(PrestamoMaterial)

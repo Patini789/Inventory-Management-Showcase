@@ -268,3 +268,16 @@ class PedidoMaterial(ModeloBase):
 
     def __str__(self):#agregue         folio #{self.id} |         01/04/2026
         return f"Folio #{self.id} | {self.cantidad} {self.material.nombre} - Llega el {self.fecha_esperada}"
+
+
+class PrestamoMaterial(ModeloBase):
+    material = models.ForeignKey(Material, on_delete=models.CASCADE)
+    cantidad = models.DecimalField(max_digits=10, decimal_places=2)
+    entregado_a = models.CharField(max_length=150, verbose_name="Recibe (Persona)")
+    proyecto = models.CharField(max_length=150, help_text="Ej: Carrito de hotdogs")
+    
+    class Meta:
+        verbose_name_plural = "Historial de Préstamos"
+
+    def __str__(self):
+        return f"Folio #{self.id} | {self.material.nombre} para {self.proyecto}"

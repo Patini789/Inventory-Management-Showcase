@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.db.models import Q
 from decimal import Decimal, InvalidOperation
 import calendar
+from inventario.models import PrestamoMaterial
 """
 TODO se necesita que todo lo que se pida lleve el nombre del usuario que lo hizo, para tener un mejor control de quién hizo qué. 
 Esto se puede hacer con request.user.username y guardarlo en un campo adicional en cada modelo 
@@ -798,3 +799,59 @@ def lista_ordenes_view(request):
         'rol': rol_actual,
         'query': query
     })
+
+
+@user_passes_test(es_almacen)
+def prestar_material(request):
+    if request.method == 'POST':
+        material_id = request.POST.get('material_id')
+        
+        try:
+            # Forzamos que sea un string antes de convertir a Decimal
+            raw_val = request.POST.get('cantidad', '0')
+            cantidad = Decimal(str(raw_val))
+            # Esto DEBE imprimir <class 'decimal.Decimal'> en tu terminal
+            print(f"--- DEBUG CUCEI: {type(cantidad)} ---") 
+        except (InvalidOperation, ValueError, TypeError):
+            messages.error(request, "Error: La cantidad no es un número válido.")
+            return redirect('prestar_material')
+            
+        material = get_object_or_404(Material, id=material_id)
+        
+        # Esta línea YA NO DEBE FALLAR si reiniciaste el servidor
+        if material.stock_actual < cantidad:
+            messages.error(request, f"No hay suficiente material. Stock: {material.stock_actual}")
+            return redirect('prestar_material')
+            
+        material.stock_actual -= cantidad
+        material.modificado_por = request.user
+        material.save()
+        
+        PrestamoMaterial.objects.create(
+            material=material,
+            cantidad=cantidad,
+            entregado_a=request.POST.get('entregado_a'),
+            proyecto=request.POST.get('proyecto'),
+            creado_por=request.user,
+            modificado_por=request.user
+        )
+        
+        messages.success(request, f"Entrega registrada. Se descontaron {cantidad} de {material.nombre}.")
+        return redirect('prestar_material')
+    
+    if es_jefe(request.user):
+        rol_actual = 'Jefe'
+    elif request.user.groups.filter(name='Vendedoras').exists():
+        rol_actual = 'Vendedoras'
+    else:
+        rol_actual = 'Almacen'
+
+    materiales = Material.objects.filter(activo=True).order_by('nombre')
+    return render(request, 'prestar_material.html', {'materiales': materiales, 'rol': rol_actual})
+
+@user_passes_test(es_almacen)
+def historial_prestamos(request):
+    prestamos = PrestamoMaterial.objects.filter(activo=True).order_by('-fecha_creacion')
+    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
+    return render(request, 'historial_prestamos.html', {'prestamos': prestamos, 'rol': rol_actual})
+
