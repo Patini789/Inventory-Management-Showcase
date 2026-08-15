@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.management.utils import get_random_secret_key
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -26,8 +28,8 @@ def env_list(name, default):
 
 
 # Public showcase defaults are intentionally harmless; deployments should set these values.
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'showcase-only-change-me')
-DEBUG = os.environ.get('DJANGO_DEBUG', '1').lower() in {'1', 'true', 'yes', 'on'}
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or get_random_secret_key()
+DEBUG = os.environ.get('DJANGO_DEBUG', '0').lower() in {'1', 'true', 'yes', 'on'}
 ALLOWED_HOSTS = env_list(
     'DJANGO_ALLOWED_HOSTS',
     '127.0.0.1,localhost,.github.dev,.app.github.dev'
@@ -36,6 +38,7 @@ CSRF_TRUSTED_ORIGINS = env_list(
     'DJANGO_CSRF_TRUSTED_ORIGINS',
     'https://*.github.dev,https://*.app.github.dev'
 )
+LOGIN_URL = 'login'
 
 
 # Application definition

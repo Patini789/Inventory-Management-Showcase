@@ -1,16 +1,13 @@
 # config/views.py
 
 from django.views.generic import View
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.db.models import F
 from django.contrib.auth.mixins import LoginRequiredMixin
 from inventario.models import Material, Producto, Orden, PedidoMaterial
-from django.contrib.auth.forms import UserCreationForm
-from django.contrib.admin.views.decorators import staff_member_required
-from django.contrib import messages # Importante para que los messages.success funcionen
 
 class HomeView(LoginRequiredMixin, View):
-    login_url = 'login/' # Redirige aquí si no están logueados
+    login_url = 'login' # Redirige aquí si no están logueados
     
     def get(self, request, *args, **kwargs):
         user = request.user

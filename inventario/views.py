@@ -1,11 +1,12 @@
 # inventario/views.py
 from django.shortcuts import redirect, get_object_or_404, render
 from inventario.models import Material, Orden, Producto, Iconos, PedidoMaterial, Receta, DetalleOrden
-from django.db.models import F
+from django.db import transaction
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib import messages
 from django.utils import timezone
 from django.db.models import Q
+from django.views.decorators.http import require_POST
 from decimal import Decimal, InvalidOperation
 import calendar
 from inventario.models import PrestamoMaterial
@@ -29,6 +30,31 @@ def es_ventas(user):
 def puede_ver_taller(user):
     return es_jefe(user) or user.groups.filter(name='Almacen').exists() or user.groups.filter(name='Vendedoras').exists()
 
+
+def parse_decimal(value):
+    try:
+        amount = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return amount if amount.is_finite() else None
+
+
+def parse_positive_decimal(value):
+    amount = parse_decimal(value)
+    return amount if amount is not None and amount > 0 else None
+
+
+def parse_non_negative_decimal(value):
+    amount = parse_decimal(value)
+    return amount if amount is not None and amount >= 0 else None
+
+
+def locked_materials(material_ids):
+    return {
+        material.id: material
+        for material in Material.objects.select_for_update().filter(id__in=material_ids).order_by('id')
+    }
+
 @user_passes_test(es_jefe)
 def crear_producto(request):
     if request.method == 'POST':
@@ -36,10 +62,13 @@ def crear_producto(request):
         descripcion = request.POST.get('descripcion', '')
         precio_menudeo = request.POST.get('precio_menudeo', 0)
         precio_mayoreo = request.POST.get('precio_mayoreo', 0)
-        stock = request.POST.get('stock_exhibicion', 0)
+        try:
+            stock = int(request.POST.get('stock_exhibicion', 0))
+        except (TypeError, ValueError):
+            stock = None
         icono_id = request.POST.get('icono_representativo')
         
-        if nombre and precio_menudeo:
+        if nombre and precio_menudeo and stock is not None and stock >= 0:
             nuevo_prod = Producto(
                 nombre=nombre,
                 descripcion=descripcion,
@@ -57,7 +86,7 @@ def crear_producto(request):
             messages.success(request, f'Producto "{nombre}" creado exitosamente.')
             return redirect('catalogo_productos') 
         else:
-            messages.error(request, 'El nombre y el precio de menudeo son obligatorios.')
+            messages.error(request, 'El nombre, el precio de menudeo y un stock no negativo son obligatorios.')
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
     iconos = Iconos.objects.filter(activo=True)
     return render(request, 'crear_producto.html', {'iconos': iconos, 'rol': rol_actual})
@@ -67,11 +96,11 @@ def agregar_material(request):
     if request.method == 'POST':
         nombre = request.POST.get('nombre')
         unidad = request.POST.get('unidad_medida')
-        precio_costo = request.POST.get('precio_costo')
-        stock_minimo = request.POST.get('stock_minimo', 5)
-        stock_inicial = request.POST.get('stock_inicial', 0)
+        precio_costo = parse_non_negative_decimal(request.POST.get('precio_costo'))
+        stock_minimo = parse_non_negative_decimal(request.POST.get('stock_minimo', 5))
+        stock_inicial = parse_non_negative_decimal(request.POST.get('stock_inicial', 0))
 
-        if nombre and precio_costo:
+        if nombre and precio_costo is not None and stock_minimo is not None and stock_inicial is not None:
             Material.objects.create(
                 nombre=nombre,
                 unidad_medida=unidad,
@@ -83,6 +112,7 @@ def agregar_material(request):
             )
             messages.success(request, f'Material "{nombre}" agregado exitosamente.')
             return redirect('inventario_print')
+        messages.error(request, 'Ingresa valores válidos y no negativos para el material.')
 
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
     return render(request, 'agregar_material.html', {'unidades': Material.UNIDAD_CHOICES, 'rol': rol_actual})
@@ -96,27 +126,26 @@ def agregar_material(request):
 @user_passes_test(es_jefe)
 def actualizar_stock_material(request, material_id):
     if request.method == 'POST':
-        material = get_object_or_404(Material, id=material_id)
-        nuevo_stock = request.POST.get('nuevo_stock')
+        nuevo_stock = parse_non_negative_decimal(request.POST.get('nuevo_stock'))
 
-        if nuevo_stock is not None:
-            try:
-                nuevo_valor = Decimal(nuevo_stock)
-                limite_maximo = Decimal('9999999999.99')
-                
-                # --- VALIDACIÓN DE LÍMITE FÍSICO ---
-                if nuevo_valor > limite_maximo:
-                    messages.error(request, 'El número ingresado es demasiado grande y supera el límite de capacidad del sistema.')
-                    return redirect('inventario_print')
-                
-                # Si pasa la validación, guardamos
-                material.stock_actual = nuevo_valor
-                material.modificado_por = request.user
-                material.save()
-                messages.success(request, f'El stock de "{material.nombre}" fue ajustado a {nuevo_stock} {material.unidad_medida}.')
-                
-            except (ValueError, InvalidOperation):
-                messages.error(request, 'El valor ingresado no es válido.')
+        if nuevo_stock is None:
+            messages.error(request, 'El valor ingresado no es válido y debe ser no negativo.')
+            return redirect('inventario_print')
+
+        limite_maximo = Decimal('9999999999.99')
+        if nuevo_stock > limite_maximo:
+            messages.error(request, 'El número ingresado es demasiado grande y supera el límite de capacidad del sistema.')
+            return redirect('inventario_print')
+
+        with transaction.atomic():
+            material = get_object_or_404(
+                Material.objects.select_for_update(),
+                id=material_id,
+            )
+            material.stock_actual = nuevo_stock
+            material.modificado_por = request.user
+            material.save()
+        messages.success(request, f'El stock de "{material.nombre}" fue ajustado a {nuevo_stock} {material.unidad_medida}.')
 
     return redirect('inventario_print')
 
@@ -177,37 +206,57 @@ def actualizar_precios_producto(request, producto_id):
 @user_passes_test(es_jefe)
 def cancelar_orden(request, orden_id):
     if request.method == 'POST':
-        orden = get_object_or_404(Orden, id=orden_id)
-        accion = request.POST.get('accion_cancelacion') # 'recuperar_material' o 'mandar_exhibicion'
-        # Si la orden ya estaba en Almacén (TERMINADO), ya se descontó el material físico
-        if orden.estatus == 'TERMINADO':
-            if accion == 'recuperar_material':
-                for detalle in orden.detalles.filter(activo=True):
-                    for item in detalle.producto.receta.filter(activo=True):
-                        item.material.stock_actual += (item.cantidad_usada * detalle.cantidad)
-                        item.material.save()
-                messages.success(request, f"Orden #{orden.id} cancelada. Materiales devueltos al inventario.")
-            
-            elif accion == 'mandar_exhibicion':
-                for detalle in orden.detalles.filter(activo=True):
-                    detalle.producto.stock_exhibicion += detalle.cantidad
-                    detalle.producto.save()
-                messages.success(request, f"Orden #{orden.id} cancelada. Carritos movidos a Exhibición.")
-        else:
-            messages.warning(request, f"Orden #{orden.id} cancelada. No se requirieron ajustes de material.")
-        orden.estatus = 'CANCELADO'
-        orden.modificado_por = request.user
-        orden.save()
+        with transaction.atomic():
+            orden = get_object_or_404(
+                Orden.objects.select_for_update(),
+                id=orden_id,
+            )
+            accion = request.POST.get('accion_cancelacion') # 'recuperar_material' o 'mandar_exhibicion'
+            detalles = list(orden.detalles.filter(activo=True).select_related('producto'))
+
+            # Si la orden ya estaba en Almacén (TERMINADO), ya se descontó el material físico
+            if orden.estatus == 'TERMINADO':
+                if accion == 'recuperar_material':
+                    recetas = [
+                        item
+                        for detalle in detalles
+                        for item in detalle.producto.receta.filter(activo=True)
+                    ]
+                    materiales = locked_materials({item.material_id for item in recetas})
+                    for detalle in detalles:
+                        for item in detalle.producto.receta.filter(activo=True):
+                            material = materiales[item.material_id]
+                            material.stock_actual += item.cantidad_usada * detalle.cantidad
+                            material.save()
+                    messages.success(request, f"Orden #{orden.id} cancelada. Materiales devueltos al inventario.")
+
+                elif accion == 'mandar_exhibicion':
+                    productos = {
+                        producto.id: producto
+                        for producto in Producto.objects.select_for_update().filter(
+                            id__in={detalle.producto_id for detalle in detalles}
+                        ).order_by('id')
+                    }
+                    for detalle in detalles:
+                        producto = productos[detalle.producto_id]
+                        producto.stock_exhibicion += detalle.cantidad
+                        producto.save()
+                    messages.success(request, f"Orden #{orden.id} cancelada. Carritos movidos a Exhibición.")
+            else:
+                messages.warning(request, f"Orden #{orden.id} cancelada. No se requirieron ajustes de material.")
+            orden.estatus = 'CANCELADO'
+            orden.modificado_por = request.user
+            orden.save()
     return redirect('lista_ordenes')
 
 @user_passes_test(es_jefe)
-def eliminar_producto(request, producto_id):
-    if request.method == 'POST':
-        producto = get_object_or_404(Producto, id=producto_id)
-        producto.activo = False
-        producto.modificado_por = request.user
-        producto.save()
-        messages.info(request, f'El producto "{producto.nombre}" ha sido eliminado del catálogo.')
+@require_POST
+def eliminar_producto(request, pk):
+    producto = get_object_or_404(Producto, pk=pk)
+    producto.activo = False
+    producto.modificado_por = request.user
+    producto.save()
+    messages.info(request, f'El producto "{producto.nombre}" ha sido eliminado del catálogo.')
     return redirect('catalogo_productos')
 
 @user_passes_test(es_jefe)
@@ -225,29 +274,6 @@ def eliminar_ingrediente(request, receta_id):
         return redirect('gestionar_receta', producto_id=producto_id)
         
     return redirect('catalogo_productos')
-
-# --- VISTA PARA "BORRAR" (Solo Admin) ---
-@user_passes_test(es_jefe)
-def eliminar_producto(request, pk):
-    # Buscamos el producto, si no existe da error 404
-    producto = get_object_or_404(Producto, pk=pk)
-    
-    # NO lo borramos (delete), solo lo desactivamos
-    producto.activo = False
-    producto.save()
-    
-    messages.warning(request, f'El producto "{producto.nombre}" ha sido desactivado y ya no se podrá vender.')
-    return redirect('catalogo_productos') # O a donde tengas tu lista de productos
-
-@user_passes_test(es_almacen) # Solo Jefe y Almacen pueden actualizar el estado
-def actualizar_estado_producto(request, pk):
-    producto = get_object_or_404(Producto, pk=pk)
-    
-    if request.method == 'POST':
-        nuevo_estado = request.POST.get('estado')
-        producto.estado = nuevo_estado
-        producto.save()
-        return redirect('almacen')
 
 @user_passes_test(es_almacen)
 def inventario_print(request):
@@ -268,9 +294,9 @@ def gestionar_receta(request, producto_id):
     # Lógica para agregar un material a la receta (SOLO JEFE)
     if request.method == 'POST' and rol_actual == 'Jefe':
         material_id = request.POST.get('material_id')
-        cantidad = request.POST.get('cantidad_usada')
+        cantidad = parse_positive_decimal(request.POST.get('cantidad_usada'))
         
-        if material_id and cantidad:
+        if material_id and cantidad is not None:
             material = get_object_or_404(Material, id=material_id)
             
             # SOLUCIÓN AL BUG: Usamos update_or_create y forzamos activo=True
@@ -291,6 +317,7 @@ def gestionar_receta(request, producto_id):
 
             messages.success(request, f'{material.nombre} agregado a la receta.')
             return redirect('gestionar_receta', producto_id=producto.id)
+        messages.error(request, 'La cantidad del material debe ser mayor que cero.')
 
     # Calculamos cuánto cuesta fabricarlo hoy
     costo_sugerido = producto.calcular_costo_materiales()
@@ -301,17 +328,6 @@ def gestionar_receta(request, producto_id):
         'receta': producto.receta.filter(activo=True),
         'materiales_disponibles': materiales_disponibles,
         'costo_sugerido': costo_sugerido,
-        'rol': rol_actual
-    })
-
-@user_passes_test(es_almacen)
-def llegadas_material_view(request):
-    # Ya no le pasamos las alertas aquí, solo las entregas
-    proximas_entregas = PedidoMaterial.objects.filter(recibido=False).order_by('fecha_esperada')
-    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
-    
-    return render(request, 'llegadas.html', {
-        'proximas_entregas': proximas_entregas, 
         'rol': rol_actual
     })
 
@@ -329,35 +345,47 @@ def alertas_material_view(request):
 def producir_para_stock(request):
     if request.method == 'POST':
         producto_id = request.POST.get('producto_id')
-        cantidad = int(request.POST.get('cantidad', 0))
-        
-        if producto_id and cantidad > 0:
-            producto = get_object_or_404(Producto, id=producto_id)
-            
-            # 1. VALIDACIÓN ANTI-NEGATIVOS
+        try:
+            cantidad = int(request.POST.get('cantidad', 0))
+        except (TypeError, ValueError):
+            messages.error(request, 'La cantidad debe ser un entero válido.')
+            return redirect('producir_para_stock')
+
+        if not producto_id or cantidad <= 0:
+            messages.error(request, 'La cantidad a fabricar debe ser mayor que cero.')
+            return redirect('producir_para_stock')
+
+        with transaction.atomic():
+            producto = get_object_or_404(
+                Producto.objects.select_for_update(),
+                id=producto_id,
+                activo=True,
+            )
+            recetas = list(producto.receta.filter(activo=True).select_related('material'))
+            materiales = locked_materials({item.material_id for item in recetas})
+
             materiales_faltantes = []
-            for item in producto.receta.filter(activo=True):
+            for item in recetas:
+                material = materiales[item.material_id]
                 necesitamos = item.cantidad_usada * cantidad
-                if item.material.stock_disponible < necesitamos:
-                    # dis is not a decimal
-                    faltante = necesitamos - item.material.stock_disponible
-                    materiales_faltantes.append(f"{faltante} {item.material.get_unidad_medida_display()} de {item.material.nombre}")
-            
+                if material.stock_disponible < necesitamos:
+                    faltante = necesitamos - material.stock_disponible
+                    materiales_faltantes.append(f"{faltante} {material.get_unidad_medida_display()} de {material.nombre}")
+
             if materiales_faltantes:
                 mensajes = ", ".join(materiales_faltantes)
                 messages.error(request, f'No hay suficiente material libre en inventario. Faltan: {mensajes}')
                 return redirect('producir_para_stock')
 
-            # 2. Si pasó la validación, restamos materiales y sumamos stock
-            for item in producto.receta.filter(activo=True):
-                cantidad_total = item.cantidad_usada * cantidad
-                item.material.stock_actual -= cantidad_total
-                item.material.save()
-            
+            for item in recetas:
+                material = materiales[item.material_id]
+                material.stock_actual -= item.cantidad_usada * cantidad
+                material.save()
+
             producto.stock_exhibicion += cantidad
             producto.modificado_por = request.user
             producto.save()
-            
+
             messages.success(request, f"Se fabricaron {cantidad} {producto.nombre}. Materiales descontados del inventario.")
             return redirect('catalogo_productos')
             
@@ -370,49 +398,54 @@ def producir_para_stock(request):
 @user_passes_test(es_almacen)
 def avanzar_estatus_orden(request, orden_id):
     if request.method == 'POST':
-        orden = get_object_or_404(Orden, id=orden_id)
-        
-        if orden.estatus == 'PENDIENTE':
-            orden.estatus = 'PRODUCCION'
-            messages.success(request, f'Orden #{orden.id} iniciada en producción (Empacado).')
-            
-        elif orden.estatus == 'PRODUCCION':
-            
-            # --- VALIDACIÓN ANTI-NEGATIVOS ---
-            materiales_faltantes = []
-            for detalle in orden.detalles.filter(activo=True):
-                for item_receta in detalle.producto.receta.filter(activo=True):
-                    # Multiplicamos (Decimal * Entero = Decimal)
-                    cantidad_gastada = item_receta.cantidad_usada * detalle.cantidad
-                    
-                    # Revisamos si el stock físico alcanza
-                    if item_receta.material.stock_actual < cantidad_gastada:
-                        # AQUÍ ESTÁ LA CORRECCIÓN: Restamos Decimal - Decimal directamente
-                        faltante = cantidad_gastada - item_receta.material.stock_actual
-                        materiales_faltantes.append(f"{faltante} {item_receta.material.get_unidad_medida_display()} de {item_receta.material.nombre}")
+        with transaction.atomic():
+            orden = get_object_or_404(
+                Orden.objects.select_for_update(),
+                id=orden_id,
+            )
 
-            # Si falta algo, bloqueamos el avance y regresamos a la vista con el Warning bonito
-            if materiales_faltantes:
-                mensajes = ", ".join(materiales_faltantes)
-                messages.error(request, f'No se puede mandar a Almacén. Falta material físico para armar esta orden: {mensajes}')
-                return redirect('lista_ordenes')
+            if orden.estatus == 'PENDIENTE':
+                orden.estatus = 'PRODUCCION'
+                messages.success(request, f'Orden #{orden.id} iniciada en producción (Empacado).')
 
-            # Si sí alcanzó todo, lo descontamos de la base de datos
-            for detalle in orden.detalles.filter(activo=True):
-                for item_receta in detalle.producto.receta.filter(activo=True):
-                    cantidad_gastada = item_receta.cantidad_usada * detalle.cantidad
-                    item_receta.material.stock_actual -= cantidad_gastada
-                    item_receta.material.save()
-                    
-            orden.estatus = 'TERMINADO'
-            messages.success(request, f'Orden #{orden.id} enviada a Almacén. Materiales descontados del inventario físico.')
-            
-        elif orden.estatus == 'TERMINADO':
-            orden.estatus = 'ENTREGADO'
-            messages.success(request, f'Orden #{orden.id} marcada como entregada al cliente.')
-            
-        orden.modificado_por = request.user
-        orden.save()
+            elif orden.estatus == 'PRODUCCION':
+                detalles = list(orden.detalles.filter(activo=True).select_related('producto'))
+                recetas = [
+                    item
+                    for detalle in detalles
+                    for item in detalle.producto.receta.filter(activo=True).select_related('material')
+                ]
+                materiales = locked_materials({item.material_id for item in recetas})
+
+                materiales_faltantes = []
+                for detalle in detalles:
+                    for item_receta in detalle.producto.receta.filter(activo=True).select_related('material'):
+                        material = materiales[item_receta.material_id]
+                        cantidad_gastada = item_receta.cantidad_usada * detalle.cantidad
+                        if material.stock_actual < cantidad_gastada:
+                            faltante = cantidad_gastada - material.stock_actual
+                            materiales_faltantes.append(f"{faltante} {material.get_unidad_medida_display()} de {material.nombre}")
+
+                if materiales_faltantes:
+                    mensajes = ", ".join(materiales_faltantes)
+                    messages.error(request, f'No se puede mandar a Almacén. Falta material físico para armar esta orden: {mensajes}')
+                    return redirect('lista_ordenes')
+
+                for detalle in detalles:
+                    for item_receta in detalle.producto.receta.filter(activo=True):
+                        material = materiales[item_receta.material_id]
+                        material.stock_actual -= item_receta.cantidad_usada * detalle.cantidad
+                        material.save()
+
+                orden.estatus = 'TERMINADO'
+                messages.success(request, f'Orden #{orden.id} enviada a Almacén. Materiales descontados del inventario físico.')
+
+            elif orden.estatus == 'TERMINADO':
+                orden.estatus = 'ENTREGADO'
+                messages.success(request, f'Orden #{orden.id} marcada como entregada al cliente.')
+
+            orden.modificado_por = request.user
+            orden.save()
         
     return redirect('lista_ordenes')
 
@@ -422,67 +455,83 @@ def avanzar_estatus_orden(request, orden_id):
 @user_passes_test(es_almacen)
 def retroceder_estatus_orden(request, orden_id):
     if request.method == 'POST':
-        orden = get_object_or_404(Orden, id=orden_id)
-        
-        if orden.estatus == 'ENTREGADO':
-            orden.estatus = 'TERMINADO'
-            messages.warning(request, f'Orden #{orden.id} regresó a "En Almacén".')
-            
-        elif orden.estatus == 'TERMINADO':
-            orden.estatus = 'PRODUCCION'
-            
-            # --- MAGIA AQUÍ: DEVOLVEMOS EL MATERIAL FÍSICO ---
-            # Como nos echamos para atrás, hay que devolver los materiales al inventario
-            # para que no se cobren doble si la vuelven a avanzar.
-            for detalle in orden.detalles.filter(activo=True):
-                for item_receta in detalle.producto.receta.filter(activo=True):
-                    cantidad_devuelta = item_receta.cantidad_usada * detalle.cantidad
-                    item_receta.material.stock_actual += cantidad_devuelta
-                    item_receta.material.save()
-                    
-            messages.warning(request, f'Orden #{orden.id} regresó a "Empacado". Los materiales volvieron al inventario.')
-            
-        elif orden.estatus == 'PRODUCCION':
-            orden.estatus = 'PENDIENTE'
-            messages.warning(request, f'Orden #{orden.id} regresó a "Ensamble".')
-            
-        orden.modificado_por = request.user
-        orden.save()
+        with transaction.atomic():
+            orden = get_object_or_404(
+                Orden.objects.select_for_update(),
+                id=orden_id,
+            )
+
+            if orden.estatus == 'ENTREGADO':
+                orden.estatus = 'TERMINADO'
+                messages.warning(request, f'Orden #{orden.id} regresó a "En Almacén".')
+
+            elif orden.estatus == 'TERMINADO':
+                detalles = list(orden.detalles.filter(activo=True).select_related('producto'))
+                recetas = [
+                    item
+                    for detalle in detalles
+                    for item in detalle.producto.receta.filter(activo=True)
+                ]
+                materiales = locked_materials({item.material_id for item in recetas})
+                orden.estatus = 'PRODUCCION'
+
+                for detalle in detalles:
+                    for item_receta in detalle.producto.receta.filter(activo=True):
+                        material = materiales[item_receta.material_id]
+                        material.stock_actual += item_receta.cantidad_usada * detalle.cantidad
+                        material.save()
+
+                messages.warning(request, f'Orden #{orden.id} regresó a "Empacado". Los materiales volvieron al inventario.')
+
+            elif orden.estatus == 'PRODUCCION':
+                orden.estatus = 'PENDIENTE'
+                messages.warning(request, f'Orden #{orden.id} regresó a "Ensamble".')
+
+            orden.modificado_por = request.user
+            orden.save()
         
     return redirect('lista_ordenes')
 
 @user_passes_test(es_almacen)
 def recibir_pedido_material(request, pedido_id):
     if request.method == 'POST':
-        pedido = get_object_or_404(PedidoMaterial, id=pedido_id)
-        
-        if not pedido.recibido:
-            # --- NUEVO: VALIDACIÓN DE LÍMITE FÍSICO ---
-            limite_maximo = Decimal('9999999999.99')
-            # Simulamos la suma antes de guardarla
-            nuevo_total = pedido.material.stock_actual + pedido.cantidad
-            
-            if nuevo_total > limite_maximo:
-                messages.error(request, f'¡Alto! No puedes recibir esto. El stock de "{pedido.material.nombre}" superaría el límite de la base de datos. Por favor, ajusta el inventario.')
-                return redirect('llegadas_material')
-            # ------------------------------------------
+        with transaction.atomic():
+            pedido = get_object_or_404(
+                PedidoMaterial.objects.select_for_update(),
+                id=pedido_id,
+            )
+            material = get_object_or_404(
+                Material.objects.select_for_update(),
+                id=pedido.material_id,
+            )
+            pedido.material = material
 
-            # Capturamos las notas de recepción del formulario
-            notas_recepcion = request.POST.get('notas_recepcion', '').strip()
-            
-            if notas_recepcion:
-                from django.utils import timezone
-                fecha_hoy = timezone.now().strftime("%d/%m/%Y")
-                cabecera = f"\n--- NOTA DE RECEPCIÓN ({fecha_hoy} por {request.user.username}) ---\n"
-                pedido.notas = (pedido.notas or "") + cabecera + notas_recepcion
+            if not pedido.recibido:
+                if pedido.estatus != 'APROBADO':
+                    messages.error(request, 'Solo se pueden recibir pedidos aprobados.')
+                    return redirect('llegadas_material')
 
-            pedido.recibido = True
-            pedido.modificado_por = request.user 
-            pedido.save() # Ahora es seguro guardar
-            
-            messages.success(request, f'Se recibió el material del Folio OC-{pedido.id}. Stock actualizado.')
-        else:
-            messages.info(request, 'Este pedido ya había sido recibido.')
+                limite_maximo = Decimal('9999999999.99')
+                nuevo_total = material.stock_actual + pedido.cantidad
+
+                if nuevo_total > limite_maximo:
+                    messages.error(request, f'¡Alto! No puedes recibir esto. El stock de "{material.nombre}" superaría el límite de la base de datos. Por favor, ajusta el inventario.')
+                    return redirect('llegadas_material')
+
+                notas_recepcion = request.POST.get('notas_recepcion', '').strip()
+
+                if notas_recepcion:
+                    fecha_hoy = timezone.now().strftime("%d/%m/%Y")
+                    cabecera = f"\n--- NOTA DE RECEPCIÓN ({fecha_hoy} por {request.user.username}) ---\n"
+                    pedido.notas = (pedido.notas or "") + cabecera + notas_recepcion
+
+                pedido.recibido = True
+                pedido.modificado_por = request.user
+                pedido.save()
+
+                messages.success(request, f'Se recibió el material del Folio OC-{pedido.id}. Stock actualizado.')
+            else:
+                messages.info(request, 'Este pedido ya había sido recibido.')
             
     return redirect('llegadas_material')
 
@@ -542,19 +591,6 @@ def historial_ordenes(request):
     }
     return render(request, 'historial_ordenes.html', context)
 
-# --- MÓDULOS SEPARADOS ---
-@user_passes_test(es_almacen)
-def llegadas_material_view(request):
-    alerta_stock = Material.objects.filter(stock_actual__lte=F('stock_minimo'))
-    proximas_entregas = PedidoMaterial.objects.filter(recibido=False).order_by('fecha_esperada')
-    
-    rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
-    return render(request, 'llegadas.html', {
-        'alerta': alerta_stock, 
-        'proximas_entregas': proximas_entregas, 
-        'rol': rol_actual
-    })
-
 @user_passes_test(es_almacen)
 def catalogo_productos_view(request):
     productos = Producto.objects.filter(activo=True)
@@ -575,8 +611,9 @@ def solicitar_material(request):
         folio_proveedor = request.POST.get('folio_proveedor')
         fecha = request.POST.get('fecha_esperada')
         notas = request.POST.get('notas', '')
+        cantidad = parse_positive_decimal(request.POST.get('cantidad'))
 
-        if material_id and cantidad and fecha:
+        if material_id and cantidad is not None and fecha:
             # LÓGICA DE APROBACIÓN: Si es jefe, se aprueba solo. Si es almacén, se va a revisión.
             es_jefe_actual = es_jefe(request.user)
             estatus_pedido = 'APROBADO' if es_jefe_actual else 'PENDIENTE'
@@ -601,7 +638,7 @@ def solicitar_material(request):
             # REDIRECCIÓN: Lo mandamos a la MISMA página para que siga pidiendo
             return redirect('solicitar_material')
         else:
-            messages.error(request, "Por favor, rellena los campos obligatorios.")
+            messages.error(request, "La cantidad debe ser mayor que cero y los campos obligatorios deben estar completos.")
 
     materiales = Material.objects.filter(activo=True)
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Almacen'
@@ -703,35 +740,45 @@ def crear_venta(request):
     if request.method == 'POST':
         cliente = request.POST.get('cliente')
         folio_cliente = request.POST.get('folio_cliente')
-        tipo_venta = request.POST.get('tipo_venta')
+        tipo_venta = request.POST.get('tipo_venta') or 'MENUDEO'
         notas = request.POST.get('notas', '')
         producto_id = request.POST.get('producto_id')
-        cantidad = int(request.POST.get('cantidad', 1))
-        
+        try:
+            cantidad = int(request.POST.get('cantidad', 1))
+        except (TypeError, ValueError):
+            messages.error(request, 'La cantidad debe ser un entero válido.')
+            return redirect('crear_venta')
+
+        if not cliente or not producto_id or cantidad <= 0:
+            messages.error(request, 'La cantidad debe ser mayor que cero y los campos obligatorios deben estar completos.')
+            return redirect('crear_venta')
+
         # Leemos si el switch de exhibición está activado ('on' es lo que manda HTML)
         tomar_exhibicion = request.POST.get('tomar_exhibicion') == 'on'
 
-        if cliente and producto_id and cantidad:
-            producto = get_object_or_404(Producto, id=producto_id)
-            
+        with transaction.atomic():
+            producto = get_object_or_404(
+                Producto.objects.select_for_update(),
+                id=producto_id,
+                activo=True,
+            )
+
             # --- RUTA 1: VENTA DE EXHIBICIÓN (Entrega inmediata) ---
             if tomar_exhibicion:
                 if producto.stock_exhibicion < cantidad:
                     messages.error(request, f'No puedes vender {cantidad}. Solo hay {producto.stock_exhibicion} de "{producto.nombre}" en exhibición.')
                     return redirect('crear_venta')
-                
-                # Descontamos el carrito físico
+
                 producto.stock_exhibicion -= cantidad
                 producto.save()
-                
-                # Creamos la orden ya ENTREGADA
+
                 nueva_orden = Orden.objects.create(
                     vendedor=request.user,
                     cliente=cliente,
                     folio_cliente=folio_cliente,
                     tipo_venta=tipo_venta,
                     notas=notas,
-                    estatus='ENTREGADO', # ¡Directo al historial!
+                    estatus='ENTREGADO',
                     creado_por=request.user,
                     modificado_por=request.user
                 )
@@ -745,13 +792,12 @@ def crear_venta(request):
                     folio_cliente=folio_cliente,
                     tipo_venta=tipo_venta,
                     notas=notas,
-                    estatus='PENDIENTE', # A la cola de trabajo
+                    estatus='PENDIENTE',
                     creado_por=request.user,
                     modificado_por=request.user
                 )
                 mensaje_exito = f'¡Venta registrada exitosamente! Mandada a Taller. Folio #{nueva_orden.id}.'
 
-            # Guardamos el detalle de la orden para cualquiera de las 2 rutas
             DetalleOrden.objects.create(
                 orden=nueva_orden,
                 producto=producto,
@@ -759,11 +805,9 @@ def crear_venta(request):
                 creado_por=request.user,
                 modificado_por=request.user
             )
-            
+
             messages.success(request, mensaje_exito)
             return redirect('home')
-        else:
-            messages.error(request, 'Por favor, completa los campos obligatorios.')
 
     productos = Producto.objects.filter(activo=True).order_by('nombre')
     rol_actual = 'Jefe' if es_jefe(request.user) else 'Vendedoras'
@@ -805,36 +849,37 @@ def lista_ordenes_view(request):
 def prestar_material(request):
     if request.method == 'POST':
         material_id = request.POST.get('material_id')
-        
-        try:
-            # Forzamos que sea un string antes de convertir a Decimal
-            raw_val = request.POST.get('cantidad', '0')
-            cantidad = Decimal(str(raw_val))
-        except (InvalidOperation, ValueError, TypeError):
-            messages.error(request, "Error: La cantidad no es un número válido.")
+
+        cantidad = parse_positive_decimal(request.POST.get('cantidad'))
+        if cantidad is None:
+            messages.error(request, "La cantidad debe ser un número mayor que cero.")
             return redirect('prestar_material')
-            
-        material = get_object_or_404(Material, id=material_id)
-        
-        # Esta línea YA NO DEBE FALLAR si reiniciaste el servidor
-        if material.stock_actual < cantidad:
-            messages.error(request, f"No hay suficiente material. Stock: {material.stock_actual}")
-            return redirect('prestar_material')
-            
-        material.stock_actual -= cantidad
-        material.modificado_por = request.user
-        material.save()
-        
-        PrestamoMaterial.objects.create(
-            material=material,
-            cantidad=cantidad,
-            entregado_a=request.POST.get('entregado_a'),
-            proyecto=request.POST.get('proyecto'),
-            creado_por=request.user,
-            modificado_por=request.user
-        )
-        
-        messages.success(request, f"Entrega registrada. Se descontaron {cantidad} de {material.nombre}.")
+
+        with transaction.atomic():
+            material = get_object_or_404(
+                Material.objects.select_for_update(),
+                id=material_id,
+                activo=True,
+            )
+
+            if material.stock_actual < cantidad:
+                messages.error(request, f"No hay suficiente material. Stock: {material.stock_actual}")
+                return redirect('prestar_material')
+
+            material.stock_actual -= cantidad
+            material.modificado_por = request.user
+            material.save()
+
+            PrestamoMaterial.objects.create(
+                material=material,
+                cantidad=cantidad,
+                entregado_a=request.POST.get('entregado_a'),
+                proyecto=request.POST.get('proyecto'),
+                creado_por=request.user,
+                modificado_por=request.user
+            )
+
+            messages.success(request, f"Entrega registrada. Se descontaron {cantidad} de {material.nombre}.")
         return redirect('prestar_material')
     
     if es_jefe(request.user):

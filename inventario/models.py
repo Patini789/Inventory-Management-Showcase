@@ -1,5 +1,7 @@
 #inventario/models.py
-from django.db import models
+from decimal import Decimal
+
+from django.db import models, transaction
 from django.contrib.auth.models import User # Usaremos el sistema de usuarios de Django
 from django.core.validators import MaxValueValidator, MinValueValidator
 
@@ -60,10 +62,26 @@ class Material(ModeloBase):
             MaxValueValidator(9999999999.99)
         ]
     )
-    stock_minimo = models.DecimalField(max_digits=10, decimal_places=2, default=5, help_text="Alerta si baja de esto")
+    stock_minimo = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=5,
+        validators=[MinValueValidator(0)],
+        help_text="Alerta si baja de esto",
+    )
 
     class Meta:
         verbose_name_plural = "Materiales"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(stock_actual__gte=0),
+                name="material_stock_actual_non_negative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(stock_minimo__gte=0),
+                name="material_stock_minimo_non_negative",
+            ),
+        ]
 
     @property
     def stock_necesario(self):
@@ -115,12 +133,24 @@ class Producto(ModeloBase):
     precio_menudeo = models.DecimalField(max_digits=10, decimal_places=2)
     costo_mano_obra = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     
-    stock_exhibicion = models.IntegerField(default=0, verbose_name="Stock en Exibición")
+    stock_exhibicion = models.IntegerField(
+        default=0,
+        validators=[MinValueValidator(0)],
+        verbose_name="Stock en Exibición",
+    )
 
     icono_representativo = models.ForeignKey('Iconos', on_delete=models.SET_NULL, null=True, blank=True)
 
     #estado = models.CharField(max_length=20, choices=ESTADOS_CHOICES, default='proceso')
     descripcion = models.TextField(blank=True, null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(stock_exhibicion__gte=0),
+                name="producto_stock_exhibicion_non_negative",
+            ),
+        ]
 
     def __str__(self):
         return self.nombre
@@ -138,10 +168,20 @@ class Receta(ModeloBase):
     """
     producto = models.ForeignKey(Producto, on_delete=models.CASCADE, related_name='receta')
     material = models.ForeignKey(Material, on_delete=models.PROTECT) # Si borras el material, no rompes la receta, te avisa.
-    cantidad_usada = models.DecimalField(max_digits=10, decimal_places=2)
+    cantidad_usada = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
 
     class Meta:
         unique_together = ('producto', 'material') # Evita duplicar el mismo material en un producto
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad_usada__gt=0),
+                name="receta_cantidad_positive",
+            ),
+        ]
 
     def costo_parcial(self):
         return self.cantidad_usada * self.material.precio_costo
@@ -202,11 +242,19 @@ class Orden(ModeloBase):
 class DetalleOrden(ModeloBase):
     orden = models.ForeignKey(Orden, on_delete=models.CASCADE, related_name='detalles')
     producto = models.ForeignKey(Producto, on_delete=models.PROTECT)
-    cantidad = models.IntegerField()
+    cantidad = models.IntegerField(validators=[MinValueValidator(1)])
     
     precio_unitario_congelado = models.DecimalField(max_digits=10, decimal_places=2, blank=True)
     # NUEVO: Congelamos el costo de los materiales al momento de la venta
     costo_materiales_congelado = models.DecimalField(max_digits=10, decimal_places=2, blank=True, null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0),
+                name="detalleorden_cantidad_positive",
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         if not self.precio_unitario_congelado:
@@ -248,23 +296,36 @@ class PedidoMaterial(ModeloBase):
     ]
     estatus = models.CharField(max_length=20, choices=ESTATUS_COMPRA, default='PENDIENTE')
     material = models.ForeignKey(Material, on_delete=models.CASCADE)
-    cantidad = models.DecimalField(max_digits=10, decimal_places=2)
+    cantidad = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
     proveedor = models.CharField(max_length=150, blank=True, null=True, help_text="Nombre de la empresa o proveedor")
     folio_proveedor = models.CharField(max_length=50, blank=True, null=True)
     fecha_esperada = models.DateField(help_text="¿Cuándo llega el material?")
     recibido = models.BooleanField(default=False)
     notas = models.TextField(blank=True, null=True)
 
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0),
+                name="pedidomaterial_cantidad_positive",
+            ),
+        ]
+
     def save(self, *args, **kwargs):
-        # LÓGICA DE ACTUALIZACIÓN AUTOMÁTICA DE STOCK
-        if self.pk: # Verificamos si el pedido ya existe en la base de datos
-            estado_anterior = PedidoMaterial.objects.get(pk=self.pk).recibido
-            # Si antes NO estaba recibido, y ahora SÍ lo está:
-            if not estado_anterior and self.recibido:
-                self.material.stock_actual += self.cantidad
-                self.material.save() # Guardamos el nuevo stock en el material
-                
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            if self.pk:
+                estado_anterior = PedidoMaterial.objects.select_for_update().get(pk=self.pk).recibido
+                if not estado_anterior and self.recibido:
+                    material = Material.objects.select_for_update().get(pk=self.material_id)
+                    material.stock_actual += self.cantidad
+                    material.save()
+                    self.material = material
+
+            super().save(*args, **kwargs)
 
     def __str__(self):#agregue         folio #{self.id} |         01/04/2026
         return f"Folio #{self.id} | {self.cantidad} {self.material.nombre} - Llega el {self.fecha_esperada}"
@@ -272,12 +333,22 @@ class PedidoMaterial(ModeloBase):
 
 class PrestamoMaterial(ModeloBase):
     material = models.ForeignKey(Material, on_delete=models.CASCADE)
-    cantidad = models.DecimalField(max_digits=10, decimal_places=2)
+    cantidad = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
     entregado_a = models.CharField(max_length=150, verbose_name="Recibe (Persona)")
     proyecto = models.CharField(max_length=150, help_text="Ej: Carrito de hotdogs")
     
     class Meta:
         verbose_name_plural = "Historial de Préstamos"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cantidad__gt=0),
+                name="prestamomaterial_cantidad_positive",
+            ),
+        ]
 
     def __str__(self):
         return f"Folio #{self.id} | {self.material.nombre} para {self.proyecto}"
