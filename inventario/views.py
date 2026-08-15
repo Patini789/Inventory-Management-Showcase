@@ -810,8 +810,6 @@ def prestar_material(request):
             # Forzamos que sea un string antes de convertir a Decimal
             raw_val = request.POST.get('cantidad', '0')
             cantidad = Decimal(str(raw_val))
-            # Esto DEBE imprimir <class 'decimal.Decimal'> en tu terminal
-            print(f"--- DEBUG CUCEI: {type(cantidad)} ---") 
         except (InvalidOperation, ValueError, TypeError):
             messages.error(request, "Error: La cantidad no es un número válido.")
             return redirect('prestar_material')

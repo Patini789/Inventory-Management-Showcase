@@ -20,15 +20,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'REDACTED_HISTORICAL_SECRETp'
+def env_list(name, default):
+    """Read a comma-separated setting from the environment."""
+    return [item.strip() for item in os.environ.get(name, default).split(',') if item.strip()]
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-#Esto solo es para la presentación, en producción se deben configurar los hosts permitidos
-ALLOWED_HOSTS = ['*']
-CSRF_TRUSTED_ORIGINS = ['https://*.github.dev', 'https://*.app.github.dev']
+# Public showcase defaults are intentionally harmless; deployments should set these values.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'showcase-only-change-me')
+DEBUG = os.environ.get('DJANGO_DEBUG', '1').lower() in {'1', 'true', 'yes', 'on'}
+ALLOWED_HOSTS = env_list(
+    'DJANGO_ALLOWED_HOSTS',
+    '127.0.0.1,localhost,.github.dev,.app.github.dev'
+)
+CSRF_TRUSTED_ORIGINS = env_list(
+    'DJANGO_CSRF_TRUSTED_ORIGINS',
+    'https://*.github.dev,https://*.app.github.dev'
+)
 
 
 # Application definition
